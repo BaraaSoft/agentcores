@@ -1,12 +1,13 @@
 import type { LocalDialect } from './local-dialect';
 
 /**
- * Qwen3-VL, the default local model. It is trained to answer in absolute pixels of the image it was shown, so
- * its points need no scaling. The rules below repeat that anyway, because a quantized model drifts towards the
- * 0-1000 grid its base model was trained on whenever the prompt leaves the question open.
+ * Qwen, the default local model, which covers Qwen3.5 and Qwen3-VL alike: Qwen3.5 reuses the Qwen3-VL vision
+ * encoder, so both answer in absolute pixels of the image they were shown and their points need no scaling.
+ * The rules below repeat that anyway, because a quantized model drifts towards the 0-1000 grid its base model
+ * was trained on whenever the prompt leaves the question open.
  */
 export const QWEN_DIALECT: LocalDialect = {
-  name: 'qwen3-vl',
+  name: 'qwen',
 
   systemPreamble: ({ width, height }) => `<SCREEN>
 * Screenshots are ${width}x${height} pixels. Every coordinate you send, for clicks, drags, scrolls, and zoom regions, is in pixels of that screenshot: x from 0 to ${width - 1}, y from 0 to ${height - 1}. Never use a normalized 0-1000 scale.

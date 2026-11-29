@@ -58,7 +58,7 @@ const toolResultsIn = (request: Request) => request.messages.filter((message) =>
 describe('LocalComputerUseProvider', () => {
   const task: ExecutionTask = { taskId: 't1', instruction: 'Sign in to the portal.', context: '', maxSteps: 10, credentials: null };
   const options = {
-    modelId: 'ai/qwen3-vl:8B-UD-Q4_K_XL',
+    modelId: 'ai/qwen3.5:9b-q4_K_XL',
     maxTokens: 1024,
     maxScreenshotSize: { width: 1280, height: 800 },
     settleDelayMs: 0,
@@ -107,7 +107,7 @@ describe('LocalComputerUseProvider', () => {
       'capture',
       'resize 1280x800',
     ]);
-    expect(requests[0].model).toBe('ai/qwen3-vl:8B-UD-Q4_K_XL');
+    expect(requests[0].model).toBe('ai/qwen3.5:9b-q4_K_XL');
     expect(requests[0].messages[0]).toMatchObject({ role: 'system', content: expect.stringContaining('Screenshots are 1280x800 pixels') });
     expect(requests[0].tools.map((tool) => tool.function.name)).toEqual(
       expect.arrayContaining(['screenshot', 'left_click', 'submit_task_report']),

@@ -65,7 +65,7 @@ describe('executionConfig', () => {
       providerName: 'local',
       apiKey: '',
       baseUrl: 'http://localhost:1234/v1',
-      modelId: 'ai/qwen3-vl:8B-UD-Q4_K_XL',
+      modelId: 'ai/qwen3.5:9b-q4_K_XL',
     });
   });
 

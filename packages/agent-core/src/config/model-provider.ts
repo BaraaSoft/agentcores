@@ -9,7 +9,7 @@ export type ModelProvider = (typeof MODEL_PROVIDERS)[number];
 /**
  * Who can serve the execution layer. `local` is a model the owner runs on their own machine, behind an
  * OpenAI-compatible server such as Docker Model Runner. It is not offered for reasoning, because planning and
- * judgement need a frontier model, and a 4B to 8B model on screen is already the limit of what fits in memory.
+ * judgement need a frontier model, and a 4B to 9B model on screen is already the limit of what fits in memory.
  */
 export const EXECUTION_PROVIDERS = [...MODEL_PROVIDERS, 'local'] as const;
 
@@ -51,6 +51,6 @@ export const MODEL_PROVIDER_INFO = {
   local: {
     label: 'A local model',
     apiKeyEnv: null,
-    defaultModelIds: { reasoning: 'claude-opus-5-5', execution: 'ai/qwen3-vl:8B-UD-Q4_K_XL' },
+    defaultModelIds: { reasoning: 'claude-opus-5-5', execution: 'ai/qwen3.5:9b-q4_K_XL' },
   },
 } as const satisfies Readonly<Record<ExecutionProviderName, ModelProviderInfo>>;
