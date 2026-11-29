@@ -1,12 +1,14 @@
-import type { ExecutionProvider, ModelProvider } from '@agentcores/agent-core';
+import type { ExecutionProvider, ExecutionProviderName } from '@agentcores/agent-core';
 import type { ComputerUseProviderOptions } from './computer-use-provider-options';
 import { createComputerUseProvider } from './create-computer-use-provider';
 import type { ExecutionProviderOptions } from './execution-provider-options';
+import { createLocalComputerUseProvider } from './local-llm/create-local-computer-use-provider';
 import { createMuseComputerUseProvider } from './muse/create-muse-computer-use-provider';
 
-const BUILDERS: Record<ModelProvider, (options: ComputerUseProviderOptions) => ExecutionProvider> = {
+const BUILDERS: Record<ExecutionProviderName, (options: ComputerUseProviderOptions) => ExecutionProvider> = {
   anthropic: createComputerUseProvider,
   muse: createMuseComputerUseProvider,
+  local: createLocalComputerUseProvider,
 };
 
 /**

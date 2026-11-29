@@ -10,11 +10,11 @@ import type { ExecutionTurn } from '../computer-use/types/execution-turn';
 import { turnUsageOf } from '../computer-use/turn-usage';
 import { DisplayGeometry } from '../geometry/display-geometry';
 import { redactSecrets } from '../utils/redact-secrets';
-import { MuseComputerTools } from './muse-computer-tools';
+import { ComputerTools, type ComputerToolSchema } from '../computer-use/computer-tools';
 import { MuseConversation } from './muse-conversation';
 import { buildMuseSystemPrompt, MUSE_NUDGE } from './muse-execution.prompts';
 import { MUSE_TASK_REPORT_TOOL } from './muse-task-report-tool';
-import { normalizeMuseReport } from './normalize-muse-report';
+import { normalizeLooseReport } from '../task-report/normalize-loose-report';
 
 type ToolUseBlock = Anthropic.Messages.ToolUseBlock;
 type ToolResultBlockParam = Anthropic.Messages.ToolResultBlockParam;
@@ -22,7 +22,13 @@ type ToolResultBlockParam = Anthropic.Messages.ToolResultBlockParam;
 /** How many times a turn without a tool call is answered with a nudge before the task ends without a report. */
 const MAX_NUDGES = 2;
 /** How many of the newest screenshots stay in the conversation. */
-const KEPT_SCREENSHOTS = 3;
+const KEPT_SCREENSHOTS = 15;
+
+const asMessagesTool = ({ name, description, parameters }: ComputerToolSchema): Anthropic.Messages.Tool => ({
+  name,
+  description,
+  input_schema: parameters as Anthropic.Messages.Tool.InputSchema,
+});
 
 const REPORT_WITH_ACTIONS =
   'Report not accepted: it was sent together with computer actions. Check their outcome with a screenshot, then call submit_task_report alone.';
@@ -52,7 +58,7 @@ export class MuseComputerUseProvider implements ExecutionProvider {
   async runTask(task: ExecutionTask, signal?: AbortSignal): Promise<ExecutionResult> {
     await this.assertPermissions();
     const geometry = await this.measureGeometry();
-    const tools = new MuseComputerTools(geometry.screenshotSize, this.components.desktop.pointer.maxClickCount >= 3);
+    const tools = new ComputerTools(geometry.screenshotSize, this.components.desktop.pointer.maxClickCount >= 3);
     const executor = new ActionExecutor(this.components.desktop, geometry, this.options.settleDelayMs);
     const conversation = new MuseConversation(buildTaskPrompt(task), KEPT_SCREENSHOTS);
     const system = buildMuseSystemPrompt({ date: new Date(), maxSteps: task.maxSteps, screenshotSize: geometry.screenshotSize });
@@ -69,7 +75,7 @@ export class MuseComputerUseProvider implements ExecutionProvider {
             model: this.options.modelId,
             max_tokens: this.options.maxTokens,
             system,
-            tools: [...tools.definitions(), MUSE_TASK_REPORT_TOOL],
+            tools: [...tools.schemas().map(asMessagesTool), MUSE_TASK_REPORT_TOOL],
             messages: [...conversation.messages],
           },
           { signal },
@@ -99,7 +105,7 @@ export class MuseComputerUseProvider implements ExecutionProvider {
     }
 
     const state = this.components.reportParser.parse({
-      report: report === null ? null : normalizeMuseReport(report),
+      report: report === null ? null : normalizeLooseReport(report),
       finalText: lastMessage === null ? null : this.textOf(lastMessage),
       isStoppedAtStepLimit: report === null && lastMessage?.stop_reason === 'tool_use',
       secrets,
@@ -112,7 +118,7 @@ export class MuseComputerUseProvider implements ExecutionProvider {
   /** Runs one turn's calls in order. After the first failure, the rest are skipped, since they assumed it worked. */
   private async perform(
     calls: readonly ToolUseBlock[],
-    tools: MuseComputerTools,
+    tools: ComputerTools,
     executor: ActionExecutor,
     signal?: AbortSignal,
   ): Promise<ToolResultBlockParam[]> {
@@ -130,7 +136,7 @@ export class MuseComputerUseProvider implements ExecutionProvider {
 
   private async performOne(
     call: ToolUseBlock,
-    tools: MuseComputerTools,
+    tools: ComputerTools,
     executor: ActionExecutor,
     signal?: AbortSignal,
   ): Promise<ToolResultBlockParam> {

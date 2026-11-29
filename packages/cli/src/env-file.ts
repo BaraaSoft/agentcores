@@ -1,10 +1,15 @@
 import {
+  DEFAULT_LOCAL_BASE_URL,
   DEFAULT_MODEL_PROVIDER,
+  EXECUTION_PROVIDERS,
+  type ExecutionProviderName,
   MODEL_PROVIDER_INFO,
   MODEL_PROVIDERS,
   type ModelProvider,
+  parseExecutionProvider,
   parseModelProvider,
   PROVIDER_SETTINGS,
+  REASONING_PROVIDER_SETTINGS,
 } from '@agentcores/agent-core';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -27,12 +32,16 @@ REDIS_PORT=${REDIS_PORT}
 # Set the key of each provider you pick below.
 ${MODEL_PROVIDERS.map((name) => `${MODEL_PROVIDER_INFO[name].apiKeyEnv}=`).join('\n')}
 
-# ${MODEL_PROVIDERS.join(' or ')}. Leave a *_MODEL_ID empty for the provider's default model.
+# Reasoning: ${MODEL_PROVIDERS.join(' or ')}. Execution also takes ${EXECUTION_PROVIDERS.join(' or ')}.
+# Leave a *_MODEL_ID empty for the provider's default model.
 ${PROVIDER_SETTINGS.map((key) => `${key}=${DEFAULT_MODEL_PROVIDER}`).join('\n')}
 REASONING_STRATEGY_MODEL_ID=
 REASONING_JOB_MODEL_ID=
 REASONING_TASK_MODEL_ID=
 EXECUTION_MODEL_ID=
+
+# Only read when EXECUTION_PROVIDER is local: the OpenAI-compatible server that serves the model.
+EXECUTION_BASE_URL=${DEFAULT_LOCAL_BASE_URL}
 
 SCREENSHOT_MAX_WIDTH=1280
 SCREENSHOT_MAX_HEIGHT=800
@@ -69,14 +78,21 @@ export function setEnvValues(text: string, values: Readonly<Record<string, strin
 }
 
 /** The providers that `.env` uses, so the CLI asks only for the keys it needs. */
-export function providersInUse(values: ReadonlyMap<string, string>): ModelProvider[] {
-  return [...new Set(PROVIDER_SETTINGS.map((key) => parseModelProvider(key, values.get(key))))];
+export function providersInUse(values: ReadonlyMap<string, string>): ExecutionProviderName[] {
+  return [
+    ...new Set<ExecutionProviderName>([
+      ...REASONING_PROVIDER_SETTINGS.map((key) => parseModelProvider(key, values.get(key))),
+      parseExecutionProvider('EXECUTION_PROVIDER', values.get('EXECUTION_PROVIDER')),
+    ]),
+  ];
 }
 
+/** The key env vars a provider in use still needs. A provider the owner hosts themselves has none. */
 export function missingKeys(values: ReadonlyMap<string, string>): string[] {
-  return providersInUse(values)
-    .map((provider) => MODEL_PROVIDER_INFO[provider].apiKeyEnv)
-    .filter((key) => !values.get(key));
+  return providersInUse(values).flatMap((provider) => {
+    const key = MODEL_PROVIDER_INFO[provider].apiKeyEnv;
+    return key !== null && !values.get(key) ? [key] : [];
+  });
 }
 
 export function useProviderEverywhere(provider: ModelProvider): Record<string, string> {

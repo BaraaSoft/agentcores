@@ -1,7 +1,7 @@
 import { TaskReportParser } from '../../task-report/task-report-parser';
-import { normalizeMuseReport } from '../normalize-muse-report';
+import { normalizeLooseReport } from '../normalize-loose-report';
 
-describe('normalizeMuseReport', () => {
+describe('normalizeLooseReport', () => {
   const museReport = {
     status: 'done',
     summary: 'Signed in. The code is 4821-QX.',
@@ -16,7 +16,7 @@ describe('normalizeMuseReport', () => {
   };
 
   it('turns a "null" blocker into null and keeps only numeric metrics', () => {
-    expect(normalizeMuseReport(museReport)).toEqual({
+    expect(normalizeLooseReport(museReport)).toEqual({
       ...museReport,
       blocker: null,
       metricReadings: [
@@ -30,16 +30,16 @@ describe('normalizeMuseReport', () => {
     const parse = (report: unknown) => new TaskReportParser().parse({ report, finalText: null, isStoppedAtStepLimit: false, secrets: [] });
 
     expect(parse(museReport).status).toBe('failed');
-    expect(parse(normalizeMuseReport(museReport))).toMatchObject({ status: 'done', metricReadings: { build: 7.319, unread: 12 } });
+    expect(parse(normalizeLooseReport(museReport))).toMatchObject({ status: 'done', metricReadings: { build: 7.319, unread: 12 } });
   });
 
   it('keeps a real blocker', () => {
     const blocker = { kind: 'captcha', detail: 'A puzzle appeared.' };
-    expect(normalizeMuseReport({ ...museReport, blocker })).toMatchObject({ blocker });
+    expect(normalizeLooseReport({ ...museReport, blocker })).toMatchObject({ blocker });
   });
 
   it('leaves input that is not an object for the parser to reject', () => {
-    expect(normalizeMuseReport('done')).toBe('done');
-    expect(normalizeMuseReport(null)).toBeNull();
+    expect(normalizeLooseReport('done')).toBe('done');
+    expect(normalizeLooseReport(null)).toBeNull();
   });
 });

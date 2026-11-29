@@ -1,0 +1,197 @@
+import type { ExecutionTask } from '@agentcores/agent-core';
+import type OpenAI from 'openai';
+import type { ActionGuard } from '../../actions/action-guard';
+import { PermissiveActionGuard } from '../../actions/permissive-action-guard';
+import { FakeDesktopDriver } from '../../driver/testing/fake-desktop-driver';
+import { TaskReportParser } from '../../task-report/task-report-parser';
+import { QWEN_DIALECT } from '../dialects/qwen.dialect';
+import { LocalComputerUseProvider } from '../local-computer-use.provider';
+
+type Request = {
+  model: string;
+  messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[];
+  tools: { function: { name: string } }[];
+};
+
+let nextId = 0;
+const call = (name: string, args: unknown = {}) => ({
+  id: `call_${++nextId}`,
+  type: 'function' as const,
+  function: { name, arguments: JSON.stringify(args) },
+});
+
+const turn = (content: string | null, ...tool_calls: ReturnType<typeof call>[]) => ({
+  choices: [{ message: { role: 'assistant', content, refusal: null, ...(tool_calls.length > 0 ? { tool_calls } : {}) } }],
+  usage: { prompt_tokens: 9_000, completion_tokens: 120 },
+});
+
+const report = {
+  status: 'done',
+  summary: 'Signed in.',
+  locationPath: 'portal.acme.test/welcome',
+  locationDetails: '',
+  blocker: 'null',
+  metricReadings: [{ name: 'unread', value: '3' }],
+};
+const reportTurn = (overrides: Partial<typeof report> = {}, ...others: ReturnType<typeof call>[]) =>
+  turn('Reporting.', ...others, call('submit_task_report', { ...report, ...overrides }));
+
+/** A server that answers with `turns` in order and keeps a copy of every request. */
+const fakeClient = (turns: unknown[], requests: Request[]) =>
+  ({
+    chat: {
+      completions: {
+        create: async (params: Request, options?: { signal?: AbortSignal }) => {
+          if (options?.signal?.aborted) throw new Error('aborted');
+          requests.push(structuredClone(params));
+          const next = turns.shift();
+          if (next === undefined) throw new Error('No more scripted turns.');
+          return next;
+        },
+      },
+    },
+  }) as unknown as OpenAI;
+
+/** The tool messages of one request, in order. */
+const toolResultsIn = (request: Request) => request.messages.filter((message) => message.role === 'tool');
+
+describe('LocalComputerUseProvider', () => {
+  const task: ExecutionTask = { taskId: 't1', instruction: 'Sign in to the portal.', context: '', maxSteps: 10, credentials: null };
+  const options = {
+    modelId: 'ai/qwen3-vl:8B-UD-Q4_K_XL',
+    maxTokens: 1024,
+    maxScreenshotSize: { width: 1280, height: 800 },
+    settleDelayMs: 0,
+    onTurn: null,
+    dialect: QWEN_DIALECT,
+  };
+
+  const createProvider = (
+    desktop: FakeDesktopDriver,
+    turns: unknown[],
+    requests: Request[] = [],
+    guard: ActionGuard = new PermissiveActionGuard(),
+  ) =>
+    new LocalComputerUseProvider({ client: fakeClient(turns, requests), desktop, guard, reportParser: new TaskReportParser() }, options);
+
+  it('runs the loop on the desktop and returns the repaired report', async () => {
+    const desktop = new FakeDesktopDriver();
+    const requests: Request[] = [];
+    const provider = createProvider(
+      desktop,
+      [
+        turn('Starting.', call('screenshot')),
+        turn(null, call('left_click', { coordinate: [640, 400] }), call('type', { text: 'demo@acme.test' }), call('screenshot')),
+        reportTurn(),
+      ],
+      requests,
+    );
+
+    const result = await provider.runTask(task);
+
+    expect(result).toEqual({
+      status: 'done',
+      summary: 'Signed in.',
+      locationPath: 'portal.acme.test/welcome',
+      locationDetails: '',
+      blocker: null,
+      metricReadings: { unread: 3 },
+      stepsTaken: 3,
+    });
+    expect(desktop.calls).toEqual([
+      'capture',
+      'resize 1280x800',
+      'moveTo 720,450',
+      'click left x1',
+      'type demo@acme.test',
+      'capture',
+      'resize 1280x800',
+    ]);
+    expect(requests[0].model).toBe('ai/qwen3-vl:8B-UD-Q4_K_XL');
+    expect(requests[0].messages[0]).toMatchObject({ role: 'system', content: expect.stringContaining('Screenshots are 1280x800 pixels') });
+    expect(requests[0].tools.map((tool) => tool.function.name)).toEqual(
+      expect.arrayContaining(['screenshot', 'left_click', 'submit_task_report']),
+    );
+  });
+
+  it('answers a screenshot call with text and sends the picture in the next user message', async () => {
+    const requests: Request[] = [];
+    await createProvider(new FakeDesktopDriver(), [turn(null, call('screenshot')), reportTurn()], requests).runTask(task);
+
+    expect(toolResultsIn(requests[1])).toEqual([
+      { role: 'tool', tool_call_id: expect.any(String), content: 'Taken. The image is in the message that follows this one.' },
+    ]);
+    expect(requests[1].messages.at(-1)).toMatchObject({
+      role: 'user',
+      content: [
+        { type: 'text', text: 'The image from your screenshot call:' },
+        { type: 'image_url', image_url: { url: expect.stringContaining('data:image/png;base64,') } },
+      ],
+    });
+    expect(requests[0].messages[0].content).toContain('do not call the tool again only because its tool result held no picture');
+  });
+
+  it('answers malformed tool arguments with an error instead of ending the task', async () => {
+    const requests: Request[] = [];
+    const broken = turn(null, { id: 'call_x', type: 'function' as const, function: { name: 'left_click', arguments: '{oops' } });
+    await createProvider(new FakeDesktopDriver(), [broken, reportTurn()], requests).runTask(task);
+
+    expect(toolResultsIn(requests[1])[0]).toMatchObject({ content: expect.stringContaining('not valid JSON') });
+  });
+
+  it('skips the rest of a turn after an action fails', async () => {
+    const requests: Request[] = [];
+    const guard: ActionGuard = { allows: async (toolCall) => toolCall.kind !== 'click' };
+    await createProvider(
+      new FakeDesktopDriver(),
+      [turn(null, call('left_click', { coordinate: [10, 10] }), call('type', { text: 'hi' })), reportTurn()],
+      requests,
+      guard,
+    ).runTask(task);
+
+    expect(toolResultsIn(requests[1]).map((result) => result.content)).toEqual([
+      'This action was declined by the safety policy. Choose another way.',
+      'Skipped, because an earlier action in this turn failed.',
+    ]);
+  });
+
+  it('nudges the model when it ends a turn in plain text, then accepts the report', async () => {
+    const requests: Request[] = [];
+    await createProvider(new FakeDesktopDriver(), [turn('I found the code.'), reportTurn()], requests).runTask(task);
+
+    expect(requests[1].messages.at(-1)).toEqual({ role: 'user', content: expect.stringContaining('call submit_task_report alone now') });
+  });
+
+  it('refuses a report sent together with actions, except on the last turn', async () => {
+    const requests: Request[] = [];
+    const result = await createProvider(
+      new FakeDesktopDriver(),
+      [reportTurn({}, call('screenshot')), reportTurn()],
+      requests,
+    ).runTask(task);
+
+    expect(toolResultsIn(requests[1]).map((result) => result.content)).toContain(
+      'Report not accepted: it was sent together with computer actions. Check their outcome with a screenshot, then call submit_task_report alone.',
+    );
+    expect(result).toMatchObject({ status: 'done', stepsTaken: 2 });
+  });
+
+  it('reports the token counts of each turn', async () => {
+    const turns: { turn: number; usage: unknown }[] = [];
+    const provider = new LocalComputerUseProvider(
+      {
+        client: fakeClient([reportTurn()], []),
+        desktop: new FakeDesktopDriver(),
+        guard: new PermissiveActionGuard(),
+        reportParser: new TaskReportParser(),
+      },
+      { ...options, onTurn: ({ turn, usage }) => turns.push({ turn, usage }) },
+    );
+
+    await provider.runTask(task);
+
+    expect(turns).toEqual([
+      { turn: 1, usage: { inputTokens: 9_000, outputTokens: 120, cacheReadTokens: 0, cacheWriteTokens: 0, clearedTokens: 0 } },
+    ]);
+  });
+});

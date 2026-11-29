@@ -1,13 +1,13 @@
 import { ActionRefusedError } from '../../actions/action-refused.error';
-import { MuseComputerTools } from '../muse-computer-tools';
+import { ComputerTools } from '../computer-tools';
 
-describe('MuseComputerTools', () => {
-  const tools = new MuseComputerTools({ width: 1280, height: 800 }, true);
+describe('ComputerTools', () => {
+  const tools = new ComputerTools({ width: 1280, height: 800 }, true);
 
   it('offers every computer action as a plain tool with a JSON schema', () => {
-    const definitions = tools.definitions();
+    const schemas = tools.schemas();
 
-    expect(definitions.map((tool) => tool.name)).toEqual([
+    expect(schemas.map((tool) => tool.name)).toEqual([
       'screenshot',
       'zoom',
       'left_click',
@@ -26,15 +26,15 @@ describe('MuseComputerTools', () => {
       'hold_key',
       'wait',
     ]);
-    expect(definitions.find((tool) => tool.name === 'left_click')?.input_schema).toMatchObject({
+    expect(schemas.find((tool) => tool.name === 'left_click')?.parameters).toMatchObject({
       type: 'object',
       properties: { coordinate: { type: 'array', minItems: 2, maxItems: 2 } },
     });
-    expect(definitions.every((tool) => !('type' in tool))).toBe(true);
+    expect(schemas.every((tool) => !('type' in tool))).toBe(true);
   });
 
   it('hides triple_click when the pointer cannot triple-click', () => {
-    const names = new MuseComputerTools({ width: 1280, height: 800 }, false).definitions().map((tool) => tool.name);
+    const names = new ComputerTools({ width: 1280, height: 800 }, false).schemas().map((tool) => tool.name);
     expect(names).not.toContain('triple_click');
   });
 

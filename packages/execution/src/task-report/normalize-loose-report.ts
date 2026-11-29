@@ -1,13 +1,13 @@
-/** Values Muse writes in `blocker` when it means "no blocker". */
+/** Values a model writes in `blocker` when it means "no blocker". */
 const EMPTY_BLOCKERS: readonly unknown[] = ['null', 'none', ''];
 
 /**
- * Repairs the two ways a Muse task report breaks the report schema, before TaskReportParser checks it.
- * Meta's API does not enforce strict tool schemas, so Muse writes `blocker: "null"` as a string, and puts text
- * such as "4821-QX" in a numeric metric. The blocker becomes null; a metric becomes a number or is dropped.
- * Everything else is left for the parser to accept or reject.
+ * Repairs the two ways a task report breaks the report schema, before TaskReportParser checks it.
+ * Only Anthropic enforces strict tool schemas, so Muse and local models write `blocker: "null"` as a string,
+ * and put text such as "4821-QX" in a numeric metric. The blocker becomes null; a metric becomes a number or
+ * is dropped. Everything else is left for the parser to accept or reject.
  */
-export function normalizeMuseReport(report: unknown): unknown {
+export function normalizeLooseReport(report: unknown): unknown {
   if (typeof report !== 'object' || report === null) return report;
   const { blocker, metricReadings, ...rest } = report as Record<string, unknown>;
   return {

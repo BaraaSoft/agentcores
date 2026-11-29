@@ -1,6 +1,12 @@
-export { MODEL_PROVIDERS, DEFAULT_MODEL_PROVIDER, MODEL_PROVIDER_INFO } from './config/model-provider';
-export type { ModelProvider, ModelProviderInfo } from './config/model-provider';
-export { PROVIDER_SETTINGS, parseModelProvider } from './config/provider-settings';
+export {
+  MODEL_PROVIDERS,
+  EXECUTION_PROVIDERS,
+  DEFAULT_MODEL_PROVIDER,
+  DEFAULT_LOCAL_BASE_URL,
+  MODEL_PROVIDER_INFO,
+} from './config/model-provider';
+export type { ModelProvider, ExecutionProviderName, ModelProviderInfo } from './config/model-provider';
+export { PROVIDER_SETTINGS, REASONING_PROVIDER_SETTINGS, parseModelProvider, parseExecutionProvider } from './config/provider-settings';
 export type { ProviderSetting } from './config/provider-settings';
 
 export { WORKFLOW_STATES } from './workflow/workflow-state';

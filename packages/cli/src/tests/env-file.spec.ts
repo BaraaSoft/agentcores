@@ -35,6 +35,19 @@ describe('missingKeys', () => {
 
     expect(missingKeys(parseEnv(text))).toEqual([]);
   });
+
+  it('still asks for the reasoning key when execution runs a local model', () => {
+    const text = setEnvValues(defaultEnv(), { EXECUTION_PROVIDER: 'local' });
+
+    expect(providersInUse(parseEnv(text))).toEqual(['anthropic', 'local']);
+    expect(missingKeys(parseEnv(text))).toEqual(['ANTHROPIC_API_KEY']);
+  });
+
+  it('asks for no key of its own once the local model serves execution', () => {
+    const text = setEnvValues(defaultEnv(), { EXECUTION_PROVIDER: 'local', ANTHROPIC_API_KEY: 'sk-1' });
+
+    expect(missingKeys(parseEnv(text))).toEqual([]);
+  });
 });
 
 describe('defaultEnv', () => {

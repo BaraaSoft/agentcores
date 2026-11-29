@@ -1,5 +1,4 @@
 import type { ToolCall } from '@agentcores/agent-core';
-import type Anthropic from '@anthropic-ai/sdk';
 import * as z from 'zod/v4';
 import { ActionRefusedError } from '../actions/action-refused.error';
 import type { Point } from '../driver/types/point';
@@ -8,14 +7,14 @@ import type { Size } from '../driver/types/size';
 const coordinate = z.array(z.number()).length(2).describe('[x, y] in screenshot pixels.');
 const modifiers = z.string().optional().describe('Modifier keys to hold during the action, e.g. "cmd" or "shift+cmd".');
 
-/** One computer action offered to Muse: what the model reads, the input it sends, and the ToolCall it becomes. */
-interface MuseComputerTool<Input extends z.ZodType> {
+/** One computer action offered to the model: what it reads, the input it sends, and the ToolCall it becomes. */
+interface ComputerToolDefinition<Input extends z.ZodType> {
   readonly description: string;
   readonly input: Input;
   readonly toToolCall: (input: z.infer<Input>, screenshotSize: Size) => ToolCall;
 }
 
-const defineTool = <Input extends z.ZodType>(tool: MuseComputerTool<Input>): MuseComputerTool<Input> => tool;
+const defineTool = <Input extends z.ZodType>(tool: ComputerToolDefinition<Input>): ComputerToolDefinition<Input> => tool;
 
 const point = ([x, y]: number[]): Point => ({ x, y });
 
@@ -25,7 +24,7 @@ const clampToScreenshot = ({ x, y }: Point, { width, height }: Size): Point => (
   y: Math.min(Math.max(Math.round(y), 0), height - 1),
 });
 
-/** Meta does not enforce tool schemas, so Muse may send `null` for an optional field; it means "left out". */
+/** Only Anthropic enforces tool schemas, so another model may send `null` for an optional field; it means "left out". */
 const withoutNulls = (input: unknown): unknown =>
   typeof input === 'object' && input !== null
     ? Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null))
@@ -134,15 +133,22 @@ const TOOLS = {
     input: z.object({ duration: z.number().describe('Seconds.') }),
     toToolCall: (input) => ({ kind: 'wait', milliseconds: input.duration * 1000 }),
   }),
-} satisfies Record<string, MuseComputerTool<z.ZodType>>;
+} satisfies Record<string, ComputerToolDefinition<z.ZodType>>;
 
-type MuseToolName = keyof typeof TOOLS;
+type ComputerToolName = keyof typeof TOOLS;
+
+/** One tool as a request needs it, in the shape both the Messages API and the Chat Completions API wrap. */
+export interface ComputerToolSchema {
+  readonly name: string;
+  readonly description: string;
+  readonly parameters: Record<string, unknown>;
+}
 
 /**
- * The computer tools of one task: their definitions for the request, and the mapping from a Muse call to a ToolCall.
+ * The computer tools of one task: their schemas for the request, and the mapping from a model's call to a ToolCall.
  * One instance serves one task, because coordinates are only meaningful for that task's screenshot size.
  */
-export class MuseComputerTools {
+export class ComputerTools {
   /**
    * @param screenshotSize the size of every screenshot in this task
    * @param isTripleClickEnabled false when the pointer driver can't triple-click; the tool is then not offered
@@ -152,27 +158,27 @@ export class MuseComputerTools {
     private readonly isTripleClickEnabled: boolean,
   ) {}
 
-  /** The tool definitions sent with every request. */
-  definitions(): Anthropic.Messages.Tool[] {
+  /** The tool schemas sent with every request, for the caller to wrap in its own API's shape. */
+  schemas(): ComputerToolSchema[] {
     return this.offeredNames().map((name) => ({
       name,
       description: TOOLS[name].description,
-      input_schema: z.toJSONSchema(TOOLS[name].input) as Anthropic.Messages.Tool.InputSchema,
+      parameters: z.toJSONSchema(TOOLS[name].input) as Record<string, unknown>,
     }));
   }
 
   /** True when `name` is one of the computer tools offered in this task. */
-  has(name: string): name is MuseToolName {
+  has(name: string): name is ComputerToolName {
     return this.offeredNames().some((offered) => offered === name);
   }
 
   /**
-   * Maps one Muse call to a ToolCall. Throws ActionRefusedError for an unknown tool or malformed input,
+   * Maps one model call to a ToolCall. Throws ActionRefusedError for an unknown tool or malformed input,
    * with a message the model can act on.
    */
   toToolCall(name: string, input: unknown): ToolCall {
     if (!this.has(name)) throw new ActionRefusedError(`There is no tool called "${name}".`);
-    const tool: MuseComputerTool<z.ZodType> = TOOLS[name];
+    const tool: ComputerToolDefinition<z.ZodType> = TOOLS[name];
     const parsed = tool.input.safeParse(withoutNulls(input));
     if (!parsed.success) {
       throw new ActionRefusedError(`Invalid input for ${name}: ${z.prettifyError(parsed.error)}`);
@@ -180,8 +186,8 @@ export class MuseComputerTools {
     return tool.toToolCall(parsed.data, this.screenshotSize);
   }
 
-  private offeredNames(): MuseToolName[] {
-    const names = Object.keys(TOOLS) as MuseToolName[];
+  private offeredNames(): ComputerToolName[] {
+    const names = Object.keys(TOOLS) as ComputerToolName[];
     return this.isTripleClickEnabled ? names : names.filter((name) => name !== 'triple_click');
   }
 }

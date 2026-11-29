@@ -2,11 +2,16 @@ import type { ActionGuard } from './actions/action-guard';
 import type { ExecutionTurn } from './computer-use/types/execution-turn';
 
 /**
- * What the backend passes in to get an ExecutionProvider. Only `apiKey` and `modelId` are required.
+ * What the backend passes in to get an ExecutionProvider. Only `apiKey` and `modelId` are required,
+ * and `apiKey` is empty for a provider the owner hosts themselves.
  */
 export interface ComputerUseProviderOptions {
   readonly apiKey: string;
   readonly modelId: string;
+  /** Where the model is served. Only a self-hosted provider reads it; the others have a fixed endpoint. */
+  readonly baseUrl?: string;
+  /** How long one request may take. A local model is slow, so it overrides the SDK's default. */
+  readonly requestTimeoutMs?: number;
   readonly maxTokens?: number;
   readonly maxScreenshotWidth?: number;
   readonly maxScreenshotHeight?: number;
