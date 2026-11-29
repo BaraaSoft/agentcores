@@ -6,6 +6,7 @@ import { ActionRefusedError } from '../actions/action-refused.error';
 import { ComputerTools, type ComputerToolSchema } from '../computer-use/computer-tools';
 import { buildSystemPrompt, buildTaskPrompt, LAST_TURN_NOTE } from '../computer-use/execution.prompts';
 import type { ExecutionTurn } from '../computer-use/types/execution-turn';
+import type { Size } from '../driver/types/size';
 import { DisplayGeometry } from '../geometry/display-geometry';
 import { normalizeLooseReport } from '../task-report/normalize-loose-report';
 import { TASK_REPORT_TOOL } from '../task-report/task-report-tool';
@@ -13,6 +14,7 @@ import { redactSecrets } from '../utils/redact-secrets';
 import type { LocalComputerUseComponents } from './local-computer-use-components';
 import type { LocalComputerUseOptions } from './local-computer-use-options';
 import { type CapturedScreen, LocalConversation } from './local-conversation';
+import { toScreenshotSpace } from './to-screenshot-space';
 
 type ToolCallMessage = OpenAI.Chat.Completions.ChatCompletionMessageToolCall;
 type FunctionCall = OpenAI.Chat.Completions.ChatCompletionMessageFunctionToolCall;
@@ -62,12 +64,15 @@ export class LocalComputerUseProvider implements ExecutionProvider {
     await this.assertPermissions();
     const geometry = await this.measureGeometry();
     const { screenshotSize } = geometry;
-    const tools = new ComputerTools(screenshotSize, this.components.desktop.pointer.maxClickCount >= 3);
-    const executor = new ActionExecutor(this.components.desktop, geometry, this.options.settleDelayMs);
+    const desk: TaskDesk = {
+      tools: new ComputerTools(screenshotSize, this.components.desktop.pointer.maxClickCount >= 3),
+      executor: new ActionExecutor(this.components.desktop, geometry, this.options.settleDelayMs),
+      screenshotSize,
+    };
     const system = `${this.options.dialect.systemPreamble(screenshotSize)}
 ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
     const conversation = new LocalConversation(system, buildTaskPrompt(task), KEPT_SCREENSHOTS);
-    const definitions = [...tools.schemas(), TASK_REPORT_SCHEMA].map(asFunctionTool);
+    const definitions = [...desk.tools.schemas(), TASK_REPORT_SCHEMA].map(asFunctionTool);
     const secrets = task.credentials === null ? [] : [task.credentials.password];
 
     const opening = await this.captureScreen(geometry);
@@ -85,6 +90,7 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
             max_tokens: this.options.maxTokens,
             messages: [...conversation.messages],
             tools: definitions,
+            ...this.thinkingParams(),
           },
           { signal },
         );
@@ -104,7 +110,7 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
         }
         report = this.reportOf(calls, stepsTaken === task.maxSteps);
         if (report === null) {
-          const { results, screens } = await this.perform(calls, tools, executor, signal);
+          const { results, screens } = await this.perform(calls, desk, signal);
           const seen = screens.length > 0 ? screens : await this.currentScreen(geometry);
           conversation.addToolResults(results, seen, stepsTaken === task.maxSteps - 1 ? LAST_TURN_NOTE : undefined);
         }
@@ -125,11 +131,19 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
     return finalScreenshot === null ? { ...state, stepsTaken } : { ...state, stepsTaken, finalScreenshot };
   }
 
+  /**
+   * How a request switches the model's thinking off. Qwen reasons before every answer unless its chat template
+   * is told otherwise, and llama.cpp takes that instruction through `chat_template_kwargs`. No OpenAI field
+   * covers it, so the parameter is cast in. A server that does not know the field ignores it.
+   */
+  private thinkingParams(): Record<string, unknown> {
+    return this.options.isThinkingEnabled ? {} : { chat_template_kwargs: { enable_thinking: false } };
+  }
+
   /** Runs one turn's calls in order. After the first failure, the rest are skipped, since they assumed it worked. */
   private async perform(
     calls: readonly FunctionCall[],
-    tools: ComputerTools,
-    executor: ActionExecutor,
+    desk: TaskDesk,
     signal?: AbortSignal,
   ): Promise<{ results: ToolMessage[]; screens: CapturedScreen[] }> {
     const results: ToolMessage[] = [];
@@ -140,7 +154,7 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
         results.push(errorResult(call, SKIPPED));
         continue;
       }
-      const outcome = await this.performOne(call, tools, executor, signal);
+      const outcome = await this.performOne(call, desk, signal);
       hasFailed = outcome.isError;
       results.push(outcome.result);
       if (outcome.screen !== null) screens.push(outcome.screen);
@@ -148,12 +162,8 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
     return { results, screens };
   }
 
-  private async performOne(
-    call: FunctionCall,
-    tools: ComputerTools,
-    executor: ActionExecutor,
-    signal?: AbortSignal,
-  ): Promise<PerformedCall> {
+  private async performOne(call: FunctionCall, desk: TaskDesk, signal?: AbortSignal): Promise<PerformedCall> {
+    const { tools, executor, screenshotSize } = desk;
     const { name } = call.function;
     if (name === TASK_REPORT_SCHEMA.name) return failed(call, REPORT_WITH_ACTIONS);
     let input: unknown;
@@ -163,7 +173,8 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
       return failed(call, `The arguments of ${name} were not valid JSON. Send them again as a JSON object.`);
     }
     try {
-      const toolCall = tools.toToolCall(name, input);
+      const inPixels = toScreenshotSpace(input, this.options.dialect.toScreenshotPoint, screenshotSize);
+      const toolCall = tools.toToolCall(name, inPixels);
       if (!(await this.components.guard.allows(toolCall))) return failed(call, DECLINED);
       return this.outcomeResult(call, await executor.perform(toolCall, signal));
     } catch (error) {
@@ -290,6 +301,13 @@ interface PerformedCall {
   readonly result: ToolMessage;
   readonly screen: CapturedScreen | null;
   readonly isError: boolean;
+}
+
+/** What one task's tool calls act on: measured once in `runTask`, then passed down unchanged. */
+interface TaskDesk {
+  readonly tools: ComputerTools;
+  readonly executor: ActionExecutor;
+  readonly screenshotSize: Size;
 }
 
 /**

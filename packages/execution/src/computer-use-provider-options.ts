@@ -12,6 +12,11 @@ export interface ComputerUseProviderOptions {
   readonly baseUrl?: string;
   /** How long one request may take. A local model is slow, so it overrides the SDK's default. */
   readonly requestTimeoutMs?: number;
+  /**
+   * Whether the model may think before it answers. Only a self-hosted provider reads it, because only there
+   * does the thinking cost the owner's own seconds. It defaults to off.
+   */
+  readonly isThinkingEnabled?: boolean;
   readonly maxTokens?: number;
   readonly maxScreenshotWidth?: number;
   readonly maxScreenshotHeight?: number;

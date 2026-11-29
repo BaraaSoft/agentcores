@@ -35,6 +35,7 @@ export function createLocalComputerUseProvider(options: ComputerUseProviderOptio
       settleDelayMs: options.settleDelayMs ?? 300,
       onTurn: options.onTurn ?? null,
       dialect: QWEN_DIALECT,
+      isThinkingEnabled: options.isThinkingEnabled ?? false,
     },
   );
 }

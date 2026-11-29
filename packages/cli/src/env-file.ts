@@ -42,6 +42,9 @@ EXECUTION_MODEL_ID=
 
 # Only read when EXECUTION_PROVIDER is local: the OpenAI-compatible server that serves the model.
 EXECUTION_BASE_URL=${DEFAULT_LOCAL_BASE_URL}
+# Only read when EXECUTION_PROVIDER is local: whether the model reasons before it answers, on or off.
+# Off is faster, and on Qwen3.5 it placed a click no worse.
+EXECUTION_THINKING=off
 
 SCREENSHOT_MAX_WIDTH=1280
 SCREENSHOT_MAX_HEIGHT=800

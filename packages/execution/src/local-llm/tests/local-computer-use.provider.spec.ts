@@ -11,6 +11,7 @@ type Request = {
   model: string;
   messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[];
   tools: { function: { name: string } }[];
+  chat_template_kwargs?: { enable_thinking: boolean };
 };
 
 let nextId = 0;
@@ -64,6 +65,7 @@ describe('LocalComputerUseProvider', () => {
     settleDelayMs: 0,
     onTurn: null,
     dialect: QWEN_DIALECT,
+    isThinkingEnabled: false,
   };
 
   const createProvider = (
@@ -81,7 +83,8 @@ describe('LocalComputerUseProvider', () => {
       desktop,
       [
         turn('Starting.', call('screenshot')),
-        turn(null, call('left_click', { coordinate: [640, 400] }), call('type', { text: 'demo@acme.test' }), call('screenshot')),
+        // [500, 500] on the model's 0-1000 grid is the centre: 640,400 of the screenshot, 720,450 of the display.
+        turn(null, call('left_click', { coordinate: [500, 500] }), call('type', { text: 'demo@acme.test' }), call('screenshot')),
         reportTurn(),
       ],
       requests,
@@ -132,6 +135,22 @@ describe('LocalComputerUseProvider', () => {
       ],
     });
     expect(requests[0].messages[0].content).toContain('do not call the tool again only because its tool result held no picture');
+  });
+
+  it('switches the model thinking off, since it costs the owner seconds and placed no click better', async () => {
+    const requests: Request[] = [];
+    await createProvider(new FakeDesktopDriver(), [reportTurn()], requests).runTask(task);
+
+    expect(requests[0].chat_template_kwargs).toEqual({ enable_thinking: false });
+  });
+
+  it('sends no thinking parameter when the owner turns thinking back on', async () => {
+    const requests: Request[] = [];
+    const desktop = new FakeDesktopDriver();
+    const components = { client: fakeClient([reportTurn()], requests), desktop, guard: new PermissiveActionGuard(), reportParser: new TaskReportParser() };
+    await new LocalComputerUseProvider(components, { ...options, isThinkingEnabled: true }).runTask(task);
+
+    expect(requests[0].chat_template_kwargs).toBeUndefined();
   });
 
   it('shows the screen before the first turn, so the model never chooses its first action blind', async () => {

@@ -5,6 +5,7 @@ import { registerAs } from '@nestjs/config';
  * Execution (computer use) settings. `EXECUTION_PROVIDER` picks Claude (`anthropic`, the default), Muse (`muse`),
  * or a model the owner serves themselves (`local`); only that provider's key is needed, and `local` needs none.
  * `EXECUTION_MODEL_ID` overrides the provider's default model, and `EXECUTION_BASE_URL` the local server's address.
+ * `EXECUTION_THINKING=on` lets a local model reason before it answers, which only it pays for.
  */
 export const executionConfig = registerAs('execution', () => {
   const name = parseExecutionProvider('EXECUTION_PROVIDER', process.env.EXECUTION_PROVIDER);
@@ -16,6 +17,7 @@ export const executionConfig = registerAs('execution', () => {
     apiKey,
     baseUrl: process.env.EXECUTION_BASE_URL || DEFAULT_LOCAL_BASE_URL,
     modelId: process.env.EXECUTION_MODEL_ID || defaultModelIds.execution,
+    isThinkingEnabled: (process.env.EXECUTION_THINKING || 'off').toLowerCase() === 'on',
     maxScreenshotWidth: Number(process.env.SCREENSHOT_MAX_WIDTH || 1280),
     maxScreenshotHeight: Number(process.env.SCREENSHOT_MAX_HEIGHT || 800),
   };

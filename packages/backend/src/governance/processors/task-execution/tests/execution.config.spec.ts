@@ -4,6 +4,7 @@ const EXECUTION_ENV = [
   'EXECUTION_PROVIDER',
   'EXECUTION_MODEL_ID',
   'EXECUTION_BASE_URL',
+  'EXECUTION_THINKING',
   'ANTHROPIC_API_KEY',
   'META_API_KEY',
   'SCREENSHOT_MAX_WIDTH',
@@ -30,9 +31,17 @@ describe('executionConfig', () => {
       apiKey: 'anthropic-key',
       baseUrl: 'http://localhost:12434/engines/v1',
       modelId: 'claude-sonnet-5-5',
+      isThinkingEnabled: false,
       maxScreenshotWidth: 1280,
       maxScreenshotHeight: 800,
     });
+  });
+
+  it('lets the owner turn the local model thinking back on', () => {
+    expect(load({ EXECUTION_PROVIDER: 'local', EXECUTION_THINKING: 'on' })).toMatchObject({ isThinkingEnabled: true });
+    expect(load({ EXECUTION_PROVIDER: 'local', EXECUTION_THINKING: 'ON' })).toMatchObject({ isThinkingEnabled: true });
+    expect(load({ EXECUTION_PROVIDER: 'local', EXECUTION_THINKING: 'off' })).toMatchObject({ isThinkingEnabled: false });
+    expect(load({ EXECUTION_PROVIDER: 'local' })).toMatchObject({ isThinkingEnabled: false });
   });
 
   it('runs Muse Wonder with the Meta key, and needs no Anthropic key', () => {

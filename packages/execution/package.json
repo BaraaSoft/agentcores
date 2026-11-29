@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.spec.json --noEmit",
     "test": "jest --passWithNoTests",
     "test:e2e": "jest --runInBand --testRegex '\\.e2e\\.spec\\.ts$' --testPathIgnorePatterns /node_modules/",
+    "test:smoke": "jest --config test/jest-smoke.json --runInBand",
     "check:desktop": "tsc -p tsconfig.json && node dist/scripts/check-desktop.js",
     "clean": "rm -rf dist"
   },

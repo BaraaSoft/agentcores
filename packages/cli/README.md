@@ -181,6 +181,9 @@ part that looks at the screen moves. `npx agentcores down` frees the model's mem
 Expect each step to take about 15 to 20 seconds on an M-series Mac, against 3 to 5 for Claude. The model also
 unloads itself after five idle minutes, so the first step of a run waits for it to load again.
 
+The local model answers without reasoning first, which is what keeps a step at those seconds. Set
+`EXECUTION_THINKING=on` in `~/.agentcores/.env` if your model needs it.
+
 ## Questions
 
 <details>
