@@ -194,6 +194,7 @@ both, quit and reopen the terminal, and run `npx agentcores init` again.
 | `npx agentcores status` | Shows what runs |
 | `npx agentcores logs` | Follows the backend log |
 | `npx agentcores open` | Opens your AgentCores.AI folder in Finder: the screenshots, the settings, and the log |
+| `npx agentcores local` | Moves the screen work to a model on this Mac, so you stop paying for it |
 
 Your settings, data, and logs live in `~/.agentcores`. Edit `~/.agentcores/.env` to change the models.
 
@@ -217,6 +218,13 @@ Your settings, data, and logs live in `~/.agentcores`. Edit `~/.agentcores/.env`
 
 Each provider has a matching `_MODEL_ID` setting. Leave it empty to use the suggested model. On Muse, every
 layer defaults to `muse-wonder-1.0`.
+
+### Run the screen work on your own Mac
+
+`EXECUTION_PROVIDER` also takes `local`, which moves the screen work to a model on your own Mac and leaves the
+planning with Claude. `npx agentcores local` downloads the model through Docker Model Runner and sets it up,
+and `npx agentcores local --off` goes back. Working from a clone of this repo, `pnpm llm:local` does the same
+against the repo's own `.env`. See the [CLI README](packages/cli/README.md) for the models and the trade-offs.
 
 ### The queue dashboard
 

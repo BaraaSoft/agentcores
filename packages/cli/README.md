@@ -136,6 +136,7 @@ and clicks and types. Each layer picks its own model.
 | `npx agentcores status` | Shows what runs |
 | `npx agentcores logs` | Follows the backend log |
 | `npx agentcores open` | Opens your AgentCores.AI folder in Finder: the screenshots, the settings, and the log |
+| `npx agentcores local` | Moves the screen work to a model on this Mac, so you stop paying for it |
 
 The first time, macOS asks you to allow your terminal app in **Accessibility** and **Screen Recording**. Allow
 both, quit and reopen the terminal, and run `npx agentcores init` again.
@@ -155,8 +156,30 @@ run from the dashboard first. The agent stops after its current step.
 | `REASONING_TASK_PROVIDER` | Plans every step | `claude-opus-5-5` |
 | `EXECUTION_PROVIDER` | Sees the screen, clicks, and types | `claude-sonnet-5-5` |
 
-Set each provider to `anthropic` or `muse`. Each one has a matching `_MODEL_ID` setting. Leave it empty to
-use the suggested model.
+Set each reasoning provider to `anthropic` or `muse`. `EXECUTION_PROVIDER` also takes `local`. Each one has a
+matching `_MODEL_ID` setting. Leave it empty to use the suggested model.
+
+## Run the screen work on your own Mac
+
+The screen work is where the money goes. Every turn resends the whole conversation, and every screenshot in
+it, so a long Job costs far more than the planning around it. You can move that part to a model on your own
+Mac and pay nothing for it.
+
+```bash
+npx agentcores local          # pick a model, download it, and switch to it
+npx agentcores local qwen     # or name it straight away
+npx agentcores local --off    # go back to Claude; the weights stay on disk
+```
+
+It needs Docker Desktop with **Model Runner** turned on, in Settings, then AI. Model Runner serves the model
+on the Mac itself, outside the containers, so it uses the GPU. The default is Qwen3.5 9B at about 6.9 GB, and
+a 24 GB Mac is the comfortable size. `npx agentcores local qwen-small` fits a 16 GB Mac, with less accuracy.
+
+Claude keeps the planning and the judgement either way, so your `ANTHROPIC_API_KEY` is still needed. Only the
+part that looks at the screen moves. `npx agentcores down` frees the model's memory for you.
+
+Expect each step to take about 15 to 20 seconds on an M-series Mac, against 3 to 5 for Claude. The model also
+unloads itself after five idle minutes, so the first step of a run waits for it to load again.
 
 ## Questions
 

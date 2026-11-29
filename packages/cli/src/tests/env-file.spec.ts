@@ -1,4 +1,13 @@
-import { defaultEnv, missingKeys, parseEnv, providersInUse, setEnvValues, useProviderEverywhere } from '../env-file';
+import {
+  defaultEnv,
+  missingKeys,
+  parseEnv,
+  providersInUse,
+  setEnvValues,
+  useHostedExecution,
+  useLocalExecution,
+  useProviderEverywhere,
+} from '../env-file';
 
 describe('setEnvValues', () => {
   it('changes a key in place and keeps the comments', () => {
@@ -47,6 +56,26 @@ describe('missingKeys', () => {
     const text = setEnvValues(defaultEnv(), { EXECUTION_PROVIDER: 'local', ANTHROPIC_API_KEY: 'sk-1' });
 
     expect(missingKeys(parseEnv(text))).toEqual([]);
+  });
+});
+
+describe('useLocalExecution', () => {
+  it('moves only the screen work, and leaves the reasoning levels alone', () => {
+    const text = setEnvValues(defaultEnv(), useLocalExecution('ai/qwen3.5:9b-q4_K_XL'));
+    const values = parseEnv(text);
+
+    expect(values.get('EXECUTION_PROVIDER')).toBe('local');
+    expect(values.get('EXECUTION_MODEL_ID')).toBe('ai/qwen3.5:9b-q4_K_XL');
+    expect(values.get('EXECUTION_BASE_URL')).toBe('http://localhost:12434/engines/v1');
+    expect(values.get('REASONING_TASK_PROVIDER')).toBe('anthropic');
+  });
+
+  it('forgets the local model when the screen work goes back to a hosted provider', () => {
+    const local = setEnvValues(defaultEnv(), useLocalExecution('ai/qwen3.5:9b-q4_K_XL'));
+    const values = parseEnv(setEnvValues(local, useHostedExecution('anthropic')));
+
+    expect(values.get('EXECUTION_PROVIDER')).toBe('anthropic');
+    expect(values.get('EXECUTION_MODEL_ID')).toBe('');
   });
 });
 

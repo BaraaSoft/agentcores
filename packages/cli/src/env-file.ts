@@ -99,6 +99,16 @@ export function useProviderEverywhere(provider: ModelProvider): Record<string, s
   return Object.fromEntries(PROVIDER_SETTINGS.map((key) => [key, provider]));
 }
 
+/** Moves the screen work to a model on this Mac. The reasoning levels keep whichever provider they had. */
+export function useLocalExecution(reference: string, baseUrl = DEFAULT_LOCAL_BASE_URL): Record<string, string> {
+  return { EXECUTION_PROVIDER: 'local', EXECUTION_MODEL_ID: reference, EXECUTION_BASE_URL: baseUrl };
+}
+
+/** Moves the screen work back to a hosted provider, and forgets the local model's name. */
+export function useHostedExecution(provider: ModelProvider): Record<string, string> {
+  return { EXECUTION_PROVIDER: provider, EXECUTION_MODEL_ID: '' };
+}
+
 export class EnvFile {
   constructor(private readonly path: string) {}
 

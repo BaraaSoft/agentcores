@@ -1,9 +1,9 @@
 import pc from 'picocolors';
 import { version } from '../package.json';
-import { down, init, logs, open, status, up } from './commands';
+import { down, init, local, logs, open, status, up } from './commands';
 import { box, brand, CliError, command } from './ui';
 
-const COMMANDS: Record<string, () => Promise<void> | void> = { init, up, down, status, logs, open };
+const COMMANDS: Record<string, (args: string[]) => Promise<void> | void> = { init, up, down, status, logs, open, local };
 
 const HELP = `${brand()} ${pc.dim(`v${version}`)}  An AI co-worker that runs long work on a real Mac.
 
@@ -15,6 +15,8 @@ Usage: ${command('npx agentcores <command>')}
   ${command('status')}   Show what runs
   ${command('logs')}     Follow the backend log
   ${command('open')}     Open your AgentCores.AI folder in Finder: the screenshots, the settings, and the log
+  ${command('local')}    Run the screen work on a model on this Mac, instead of paying for it.
+           ${command('npx agentcores local qwen')} picks a model, ${command('npx agentcores local --off')} goes back.
 
 Website: https://agentcores.ai`;
 
@@ -27,7 +29,7 @@ async function main(): Promise<void> {
     if (name && name !== 'help' && name !== '--help' && name !== '-h') process.exitCode = 1;
     return;
   }
-  await run();
+  await run(process.argv.slice(3));
 }
 
 main().catch((error: unknown) => {
