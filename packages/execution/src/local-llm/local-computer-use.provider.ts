@@ -13,7 +13,7 @@ import { TASK_REPORT_TOOL } from '../task-report/task-report-tool';
 import { redactSecrets } from '../utils/redact-secrets';
 import type { LocalComputerUseComponents } from './local-computer-use-components';
 import type { LocalComputerUseOptions } from './local-computer-use-options';
-import { type CapturedScreen, LocalConversation } from './local-conversation';
+import { type CapturedScreen, type ConversationLimits, LocalConversation, type ScreenImage } from './local-conversation';
 
 type ToolCallMessage = OpenAI.Chat.Completions.ChatCompletionMessageToolCall;
 type FunctionCall = OpenAI.Chat.Completions.ChatCompletionMessageFunctionToolCall;
@@ -21,8 +21,14 @@ type ToolMessage = OpenAI.Chat.Completions.ChatCompletionToolMessageParam;
 
 /** How many times a turn without a tool call is answered with a nudge before the task ends without a report. */
 const MAX_NUDGES = 2;
-/** How many of the newest screenshots stay in the conversation. */
-const KEPT_SCREENSHOTS = 15;
+/**
+ * What the screenshot history may cost one request. Docker Model Runner rejects a body over 10 MiB outright,
+ * with `400 request too large`, so the budget sits well under that to leave room for the text and the tools.
+ */
+const LIMITS: ConversationLimits = { screenshots: 15, screenshotBytes: 6 * 1024 * 1024 };
+
+/** How an older screenshot is shrunk: half the width, and JPEG rather than PNG. Together that is about 20x. */
+const HISTORY_IMAGE = { quality: 60, scale: 0.5 };
 
 const NUDGE =
   'Every turn must call a tool. If the instruction is finished, or you are blocked, call submit_task_report alone now; otherwise take your next action.';
@@ -73,12 +79,12 @@ export class LocalComputerUseProvider implements ExecutionProvider {
     };
     const system = `${this.options.dialect.systemPreamble(screenshotSize)}
 ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
-    const conversation = new LocalConversation(system, buildTaskPrompt(task), KEPT_SCREENSHOTS);
+    const conversation = new LocalConversation(system, buildTaskPrompt(task), LIMITS, (image) => this.shrink(image));
     const definitions = [...desk.tools.schemas(), TASK_REPORT_SCHEMA].map(asFunctionTool);
     const secrets = task.credentials === null ? [] : [task.credentials.password];
 
     const opening = await this.captureScreen(geometry);
-    if (opening !== null) conversation.addScreen(opening);
+    if (opening !== null) await conversation.addScreen(opening);
 
     let stepsTaken = 0;
     let nudges = 0;
@@ -114,7 +120,7 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
         if (report === null) {
           const { results, screens } = await this.perform(calls, desk, signal);
           const seen = screens.length > 0 ? screens : await this.currentScreen(geometry);
-          conversation.addToolResults(results, seen, stepsTaken === task.maxSteps - 1 ? LAST_TURN_NOTE : undefined);
+          await conversation.addToolResults(results, seen, stepsTaken === task.maxSteps - 1 ? LAST_TURN_NOTE : undefined);
         }
       }
     } catch (error) {
@@ -248,19 +254,35 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
 
   /** The screen right now, or null when the capture fails, so no single failed picture ends a task. */
   private async captureScreen(geometry: DisplayGeometry): Promise<CapturedScreen | null> {
+    const screen = await this.captureFinalScreen(geometry);
+    return screen === null ? null : { label: CURRENT_SCREEN, ...screen };
+  }
+
+  /** The screen as the task ended. A failed capture returns null, so a finished task is never lost for want of its picture. */
+  private async captureFinalScreen(geometry: DisplayGeometry): Promise<Screenshot | null> {
     const { screen, images } = this.components.desktop;
     try {
       const image = await images.resize(await screen.capture(), geometry.screenshotSize);
-      return { label: CURRENT_SCREEN, mediaType: image.mediaType, base64: image.data.toString('base64') };
+      return { mediaType: image.mediaType, base64: image.data.toString('base64') };
     } catch {
       return null;
     }
   }
 
-  /** The screen as the task ended. A failed capture returns null, so a finished task is never lost for want of its picture. */
-  private async captureFinalScreen(geometry: DisplayGeometry): Promise<Screenshot | null> {
-    const screen = await this.captureScreen(geometry);
-    return screen === null ? null : { mediaType: screen.mediaType, base64: screen.base64 };
+  /**
+   * Shrinks one screenshot that the conversation no longer shows as the current screen. A failed re-encode
+   * returns the picture unchanged, since a larger history is better than a lost one.
+   */
+  private async shrink(image: ScreenImage): Promise<ScreenImage> {
+    try {
+      const data = await this.components.desktop.images.toJpeg(
+        { data: Buffer.from(image.base64, 'base64'), mediaType: 'image/png' },
+        HISTORY_IMAGE,
+      );
+      return { mediaType: 'image/jpeg', base64: data.toString('base64') };
+    } catch {
+      return image;
+    }
   }
 
   /** Fails closed: without both macOS permissions, captures are blank and input is silently dropped. */
