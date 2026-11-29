@@ -99,6 +99,9 @@ describe('LocalComputerUseProvider', () => {
       stepsTaken: 3,
     });
     expect(desktop.calls).toEqual([
+      // The opening view, taken before the first turn, so the model never acts blind.
+      'capture',
+      'resize 1280x800',
       'capture',
       'resize 1280x800',
       'moveTo 720,450',
@@ -129,6 +132,41 @@ describe('LocalComputerUseProvider', () => {
       ],
     });
     expect(requests[0].messages[0].content).toContain('do not call the tool again only because its tool result held no picture');
+  });
+
+  it('shows the screen before the first turn, so the model never chooses its first action blind', async () => {
+    const requests: Request[] = [];
+    await createProvider(new FakeDesktopDriver(), [reportTurn()], requests).runTask(task);
+
+    expect(requests[0].messages.at(-1)).toMatchObject({
+      role: 'user',
+      content: [
+        { type: 'text', text: 'The screen now:' },
+        { type: 'image_url', image_url: { url: expect.stringContaining('data:image/png;base64,') } },
+      ],
+    });
+  });
+
+  it('takes the screen itself after a turn whose actions returned no picture', async () => {
+    const requests: Request[] = [];
+    await createProvider(new FakeDesktopDriver(), [turn(null, call('left_click', { coordinate: [10, 10] })), reportTurn()], requests).runTask(
+      task,
+    );
+
+    expect(toolResultsIn(requests[1])).toEqual([{ role: 'tool', tool_call_id: expect.any(String), content: 'Done.' }]);
+    expect(requests[1].messages.at(-1)).toMatchObject({
+      role: 'user',
+      content: [{ type: 'text', text: 'The screen now:' }, { type: 'image_url', image_url: expect.anything() }],
+    });
+  });
+
+  it('does not add a second picture when the turn already took one', async () => {
+    const requests: Request[] = [];
+    await createProvider(new FakeDesktopDriver(), [turn(null, call('screenshot')), reportTurn()], requests).runTask(task);
+
+    const images = requests[1].messages.filter((message) => Array.isArray(message.content));
+    expect(images.at(-1)).toMatchObject({ content: [{ text: 'The image from your screenshot call:' }, expect.anything()] });
+    expect(images).toHaveLength(2);
   });
 
   it('answers malformed tool arguments with an error instead of ending the task', async () => {

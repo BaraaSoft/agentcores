@@ -31,6 +31,8 @@ const SKIPPED = 'Skipped, because an earlier action in this turn failed.';
 const DECLINED = 'This action was declined by the safety policy. Choose another way.';
 /** Answers a tool call that took a picture, since the picture itself cannot travel in a tool message. */
 const IMAGE_FOLLOWS = 'Taken. The image is in the message that follows this one.';
+/** The label on the view the loop takes by itself, to tell it apart from one the model asked for. */
+const CURRENT_SCREEN = 'The screen now:';
 
 /**
  * The execution layer on a model the owner runs themselves, through any OpenAI-compatible server. It runs the
@@ -40,6 +42,10 @@ const IMAGE_FOLLOWS = 'Taken. The image is in the message that follows this one.
  * Two things differ from the Muse loop, and both come from Chat Completions rather than from the model. A tool
  * message carries no image, so a picture follows its tool result in a user message. And tool arguments arrive as
  * a JSON string, so a model that writes malformed JSON is answered with an error instead of ending the task.
+ *
+ * A third difference comes from the models themselves. A small local model does not reliably ask for the screen,
+ * and it drives the Mac blind when nobody gives it one, so this loop takes the screenshot instead of waiting to
+ * be asked: once before the first turn, and again after any turn whose own actions returned no picture.
  */
 export class LocalComputerUseProvider implements ExecutionProvider {
   constructor(
@@ -63,6 +69,9 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
     const conversation = new LocalConversation(system, buildTaskPrompt(task), KEPT_SCREENSHOTS);
     const definitions = [...tools.schemas(), TASK_REPORT_SCHEMA].map(asFunctionTool);
     const secrets = task.credentials === null ? [] : [task.credentials.password];
+
+    const opening = await this.captureScreen(geometry);
+    if (opening !== null) conversation.addScreen(opening);
 
     let stepsTaken = 0;
     let nudges = 0;
@@ -96,7 +105,8 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
         report = this.reportOf(calls, stepsTaken === task.maxSteps);
         if (report === null) {
           const { results, screens } = await this.perform(calls, tools, executor, signal);
-          conversation.addToolResults(results, screens, stepsTaken === task.maxSteps - 1 ? LAST_TURN_NOTE : undefined);
+          const seen = screens.length > 0 ? screens : await this.currentScreen(geometry);
+          conversation.addToolResults(results, seen, stepsTaken === task.maxSteps - 1 ? LAST_TURN_NOTE : undefined);
         }
       }
     } catch (error) {
@@ -215,15 +225,30 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
     return DisplayGeometry.fit(await this.components.desktop.pointer.getDisplaySize(), this.options.maxScreenshotSize);
   }
 
-  /** The screen as the task ended. A failed capture returns null, so a finished task is never lost for want of its picture. */
-  private async captureFinalScreen(geometry: DisplayGeometry): Promise<Screenshot | null> {
+  /**
+   * The view the loop adds after a turn that took no picture of its own, so the model always sees what its
+   * actions did. An empty list when the capture fails: the model still has the tool results and can ask.
+   */
+  private async currentScreen(geometry: DisplayGeometry): Promise<CapturedScreen[]> {
+    const screen = await this.captureScreen(geometry);
+    return screen === null ? [] : [screen];
+  }
+
+  /** The screen right now, or null when the capture fails, so no single failed picture ends a task. */
+  private async captureScreen(geometry: DisplayGeometry): Promise<CapturedScreen | null> {
     const { screen, images } = this.components.desktop;
     try {
       const image = await images.resize(await screen.capture(), geometry.screenshotSize);
-      return { mediaType: image.mediaType, base64: image.data.toString('base64') };
+      return { label: CURRENT_SCREEN, mediaType: image.mediaType, base64: image.data.toString('base64') };
     } catch {
       return null;
     }
+  }
+
+  /** The screen as the task ended. A failed capture returns null, so a finished task is never lost for want of its picture. */
+  private async captureFinalScreen(geometry: DisplayGeometry): Promise<Screenshot | null> {
+    const screen = await this.captureScreen(geometry);
+    return screen === null ? null : { mediaType: screen.mediaType, base64: screen.base64 };
   }
 
   /** Fails closed: without both macOS permissions, captures are blank and input is silently dropped. */

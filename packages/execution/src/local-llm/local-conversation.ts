@@ -1,3 +1,4 @@
+import type { Screenshot } from '@agentcores/agent-core';
 import type OpenAI from 'openai';
 
 type Message = OpenAI.Chat.Completions.ChatCompletionMessageParam;
@@ -11,7 +12,7 @@ const REMOVED_SCREENSHOT = 'An earlier screenshot, removed to save space.';
 /** One picture a tool produced, with the label that tells the model which call it answers. */
 export interface CapturedScreen {
   readonly label: string;
-  readonly mediaType: string;
+  readonly mediaType: Screenshot['mediaType'];
   readonly base64: string;
 }
 
@@ -64,6 +65,12 @@ export class LocalConversation {
 
   addUserText(text: string): void {
     this.history.push({ role: 'user', content: text });
+  }
+
+  /** Adds a picture on its own, for the view of the screen the loop takes rather than one a tool call asked for. */
+  addScreen(screen: CapturedScreen): void {
+    this.history.push({ role: 'user', content: asContentParts(screen) });
+    this.dropOldScreenshots();
   }
 
   /** Replaces the oldest images, in the order they were taken, until only the newest few are left. */

@@ -25,6 +25,21 @@ const describeUsage = ({ inputTokens, cacheReadTokens, cacheWriteTokens, outputT
   return clearedTokens === 0 ? counts : `${counts}, cleared ${clearedTokens}`;
 };
 
+/** Enough of a tool call or a reply to recognise it in the log, on one line. */
+const shorten = (text: string, limit: number): string => {
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line.length <= limit ? line : `${line.slice(0, limit)}…`;
+};
+
+/**
+ * What the model did this turn. A turn without a tool call is the one that stalls a run, so it logs the start
+ * of the reply instead: that text is the only evidence of why the model stopped acting.
+ */
+const describeTurn = ({ toolCalls, text }: ExecutionTurn): string =>
+  toolCalls.length === 0
+    ? `no tool call, said "${shorten(text, 160)}"`
+    : toolCalls.map((call) => shorten(call, 110)).join(' | ');
+
 /**
  * Task level of governance: the worker that loops Task reasoning against the execution layer.
  * This is the only module that knows about `@agentcores/execution`. It is its own module, not part of
@@ -48,9 +63,10 @@ const describeUsage = ({ inputTokens, cacheReadTokens, cacheWriteTokens, outputT
         executionLogger.log(`Computer use runs on ${config.providerName} (${config.modelId})`);
         return createExecutionProvider({
           ...config,
-          onTurn: ({ turn, toolCalls, usage }) => {
+          onTurn: (executionTurn) => {
+            const { turn, toolCalls, usage } = executionTurn;
             paceMeter.recordTurn(toolCalls);
-            executionLogger.debug(`Turn ${turn}: ${toolCalls.length} tool calls, ${describeUsage(usage)}`);
+            executionLogger.debug(`Turn ${turn}: ${describeTurn(executionTurn)} [${describeUsage(usage)}]`);
           },
         });
       },
