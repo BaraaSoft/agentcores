@@ -14,7 +14,6 @@ import { redactSecrets } from '../utils/redact-secrets';
 import type { LocalComputerUseComponents } from './local-computer-use-components';
 import type { LocalComputerUseOptions } from './local-computer-use-options';
 import { type CapturedScreen, LocalConversation } from './local-conversation';
-import { toScreenshotSpace } from './to-screenshot-space';
 
 type ToolCallMessage = OpenAI.Chat.Completions.ChatCompletionMessageToolCall;
 type FunctionCall = OpenAI.Chat.Completions.ChatCompletionMessageFunctionToolCall;
@@ -65,9 +64,12 @@ export class LocalComputerUseProvider implements ExecutionProvider {
     const geometry = await this.measureGeometry();
     const { screenshotSize } = geometry;
     const desk: TaskDesk = {
-      tools: new ComputerTools(screenshotSize, this.components.desktop.pointer.maxClickCount >= 3),
+      tools: new ComputerTools(
+        screenshotSize,
+        this.components.desktop.pointer.maxClickCount >= 3,
+        this.options.dialect.toScreenshotPoint,
+      ),
       executor: new ActionExecutor(this.components.desktop, geometry, this.options.settleDelayMs),
-      screenshotSize,
     };
     const system = `${this.options.dialect.systemPreamble(screenshotSize)}
 ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
@@ -163,7 +165,7 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
   }
 
   private async performOne(call: FunctionCall, desk: TaskDesk, signal?: AbortSignal): Promise<PerformedCall> {
-    const { tools, executor, screenshotSize } = desk;
+    const { tools, executor } = desk;
     const { name } = call.function;
     if (name === TASK_REPORT_SCHEMA.name) return failed(call, REPORT_WITH_ACTIONS);
     let input: unknown;
@@ -173,8 +175,7 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
       return failed(call, `The arguments of ${name} were not valid JSON. Send them again as a JSON object.`);
     }
     try {
-      const inPixels = toScreenshotSpace(input, this.options.dialect.toScreenshotPoint, screenshotSize);
-      const toolCall = tools.toToolCall(name, inPixels);
+      const toolCall = tools.toToolCall(name, input);
       if (!(await this.components.guard.allows(toolCall))) return failed(call, DECLINED);
       return this.outcomeResult(call, await executor.perform(toolCall, signal));
     } catch (error) {
@@ -303,11 +304,10 @@ interface PerformedCall {
   readonly isError: boolean;
 }
 
-/** What one task's tool calls act on: measured once in `runTask`, then passed down unchanged. */
+/** What one task's tool calls act on: built once in `runTask`, then passed down unchanged. */
 interface TaskDesk {
   readonly tools: ComputerTools;
   readonly executor: ActionExecutor;
-  readonly screenshotSize: Size;
 }
 
 /**

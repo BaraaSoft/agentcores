@@ -1,8 +1,8 @@
 import type { ToolCall } from '@agentcores/agent-core';
 import * as z from 'zod/v4';
 import { ActionRefusedError } from '../actions/action-refused.error';
-import type { Point } from '../driver/types/point';
 import type { Size } from '../driver/types/size';
+import { type PointConverter, samePoint, type ScreenshotSpace, screenshotSpaceOf } from './screenshot-space';
 
 const coordinate = z.array(z.number()).length(2).describe('[x, y] in screenshot pixels.');
 const modifiers = z.string().optional().describe('Modifier keys to hold during the action, e.g. "cmd" or "shift+cmd".');
@@ -11,18 +11,10 @@ const modifiers = z.string().optional().describe('Modifier keys to hold during t
 interface ComputerToolDefinition<Input extends z.ZodType> {
   readonly description: string;
   readonly input: Input;
-  readonly toToolCall: (input: z.infer<Input>, screenshotSize: Size) => ToolCall;
+  readonly toToolCall: (input: z.infer<Input>, screen: ScreenshotSpace) => ToolCall;
 }
 
 const defineTool = <Input extends z.ZodType>(tool: ComputerToolDefinition<Input>): ComputerToolDefinition<Input> => tool;
-
-const point = ([x, y]: number[]): Point => ({ x, y });
-
-/** Keeps a point on the screenshot. Muse sometimes writes one corner of a zoom region on a 0–1000 scale. */
-const clampToScreenshot = ({ x, y }: Point, { width, height }: Size): Point => ({
-  x: Math.min(Math.max(Math.round(x), 0), width - 1),
-  y: Math.min(Math.max(Math.round(y), 0), height - 1),
-});
 
 /** Only Anthropic enforces tool schemas, so another model may send `null` for an optional field; it means "left out". */
 const withoutNulls = (input: unknown): unknown =>
@@ -34,11 +26,11 @@ const click = (description: string, button: 'left' | 'right' | 'middle', clickCo
   defineTool({
     description,
     input: z.object({ coordinate: coordinate.optional(), text: modifiers }),
-    toToolCall: (input) => ({
+    toToolCall: (input, screen) => ({
       kind: 'click',
       button,
       clickCount,
-      at: input.coordinate ? point(input.coordinate) : null,
+      at: input.coordinate ? screen.point(input.coordinate) : null,
       modifiers: input.text ?? null,
     }),
   });
@@ -56,10 +48,10 @@ const TOOLS = {
   zoom: defineTool({
     description: 'Return a magnified view of one screen region, to read small text before acting near it.',
     input: z.object({ region: z.array(z.number()).length(4).describe('[x0, y0, x1, y1] in screenshot pixels.') }),
-    toToolCall: ({ region: [x0, y0, x1, y1] }, size) => ({
+    toToolCall: ({ region: [x0, y0, x1, y1] }, screen) => ({
       kind: 'zoom',
-      from: clampToScreenshot({ x: x0, y: y0 }, size),
-      to: clampToScreenshot({ x: x1, y: y1 }, size),
+      from: screen.clamped([x0, y0]),
+      to: screen.clamped([x1, y1]),
     }),
   }),
   left_click: click('Left-click at a point, or at the cursor when no coordinate is given.', 'left', 1),
@@ -70,17 +62,17 @@ const TOOLS = {
   left_click_drag: defineTool({
     description: 'Press the left button at start_coordinate, drag, and release it at coordinate.',
     input: z.object({ start_coordinate: coordinate, coordinate, text: modifiers }),
-    toToolCall: (input) => ({
+    toToolCall: (input, screen) => ({
       kind: 'drag',
-      from: point(input.start_coordinate),
-      to: point(input.coordinate),
+      from: screen.point(input.start_coordinate),
+      to: screen.point(input.coordinate),
       modifiers: input.text ?? null,
     }),
   }),
   mouse_move: defineTool({
     description: 'Move the pointer to a point.',
     input: z.object({ coordinate }),
-    toToolCall: (input) => ({ kind: 'mouseMove', to: point(input.coordinate) }),
+    toToolCall: (input, screen) => ({ kind: 'mouseMove', to: screen.point(input.coordinate) }),
   }),
   left_mouse_down: defineTool({
     description: 'Press and hold the left mouse button where the pointer is.',
@@ -105,9 +97,9 @@ const TOOLS = {
       scroll_amount: z.number().describe('How many scroll clicks, from 1 to 20.'),
       text: modifiers,
     }),
-    toToolCall: (input) => ({
+    toToolCall: (input, screen) => ({
       kind: 'scroll',
-      at: input.coordinate ? point(input.coordinate) : null,
+      at: input.coordinate ? screen.point(input.coordinate) : null,
       direction: input.scroll_direction,
       amount: input.scroll_amount,
       modifiers: input.text ?? null,
@@ -149,14 +141,21 @@ export interface ComputerToolSchema {
  * One instance serves one task, because coordinates are only meaningful for that task's screenshot size.
  */
 export class ComputerTools {
+  private readonly screen: ScreenshotSpace;
+
   /**
    * @param screenshotSize the size of every screenshot in this task
    * @param isTripleClickEnabled false when the pointer driver can't triple-click; the tool is then not offered
+   * @param toScreenshotPoint how this model's coordinates become screenshot pixels; a hosted model needs no
+   *   conversion, and a local model passes its dialect's
    */
   constructor(
-    private readonly screenshotSize: Size,
+    screenshotSize: Size,
     private readonly isTripleClickEnabled: boolean,
-  ) {}
+    toScreenshotPoint: PointConverter = samePoint,
+  ) {
+    this.screen = screenshotSpaceOf(screenshotSize, toScreenshotPoint);
+  }
 
   /** The tool schemas sent with every request, for the caller to wrap in its own API's shape. */
   schemas(): ComputerToolSchema[] {
@@ -183,7 +182,7 @@ export class ComputerTools {
     if (!parsed.success) {
       throw new ActionRefusedError(`Invalid input for ${name}: ${z.prettifyError(parsed.error)}`);
     }
-    return tool.toToolCall(parsed.data, this.screenshotSize);
+    return tool.toToolCall(parsed.data, this.screen);
   }
 
   private offeredNames(): ComputerToolName[] {

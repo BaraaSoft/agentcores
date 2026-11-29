@@ -83,6 +83,41 @@ describe('ComputerTools', () => {
     });
   });
 
+  describe('with a model that answers on its own grid', () => {
+    // The same conversion the Qwen dialect supplies, written out so this spec does not depend on it.
+    const onGrid = new ComputerTools({ width: 1280, height: 800 }, true, ({ x, y }, { width, height }) => ({
+      x: Math.round((x / 1000) * width),
+      y: Math.round((y / 1000) * height),
+    }));
+
+    it('converts a click', () => {
+      expect(onGrid.toToolCall('left_click', { coordinate: [500, 500] })).toMatchObject({ at: { x: 640, y: 400 } });
+    });
+
+    it('converts both ends of a drag', () => {
+      expect(onGrid.toToolCall('left_click_drag', { start_coordinate: [250, 250], coordinate: [750, 500] })).toMatchObject({
+        from: { x: 320, y: 200 },
+        to: { x: 960, y: 400 },
+      });
+    });
+
+    it('converts a zoom region, then keeps it on the screenshot', () => {
+      expect(onGrid.toToolCall('zoom', { region: [100, 200, 2000, 400] })).toEqual({
+        kind: 'zoom',
+        from: { x: 128, y: 160 },
+        to: { x: 1279, y: 320 },
+      });
+    });
+
+    it('leaves the numbers that are not coordinates alone', () => {
+      expect(onGrid.toToolCall('scroll', { coordinate: [500, 500], scroll_direction: 'down', scroll_amount: 3 })).toMatchObject({
+        at: { x: 640, y: 400 },
+        amount: 3,
+      });
+      expect(onGrid.toToolCall('wait', { duration: 2 })).toEqual({ kind: 'wait', milliseconds: 2000 });
+    });
+  });
+
   it('refuses an unknown tool with a message for the model', () => {
     expect(() => tools.toToolCall('open_app', {})).toThrow(new ActionRefusedError('There is no tool called "open_app".'));
   });

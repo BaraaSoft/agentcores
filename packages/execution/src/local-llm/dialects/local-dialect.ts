@@ -1,4 +1,4 @@
-import type { Point } from '../../driver/types/point';
+import type { PointConverter } from '../../computer-use/screenshot-space';
 import type { Size } from '../../driver/types/size';
 
 /**
@@ -18,9 +18,9 @@ export interface LocalDialect {
   /**
    * Converts one point from the space the model answers in into screenshot pixels. A model trained on a
    * normalized grid keeps using it however the prompt is worded, so the conversion belongs here, next to the
-   * prompt that describes it. A model that already answers in pixels returns the point unchanged.
+   * prompt that describes it. A model that already answers in pixels can use `samePoint`.
    *
-   * It applies to every coordinate a tool call carries, so it must not depend on which tool asked.
+   * `ComputerTools` applies it to every coordinate of every tool, so it must not depend on which tool asked.
    */
-  readonly toScreenshotPoint: (point: Point, screenshotSize: Size) => Point;
+  readonly toScreenshotPoint: PointConverter;
 }
