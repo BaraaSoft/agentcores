@@ -10,7 +10,11 @@ import { MuseComputerUseProvider } from '../muse-computer-use.provider';
 type Block = Record<string, unknown>;
 type Request = { model: string; system: string; tools: { name: string }[]; messages: Anthropic.Messages.MessageParam[] };
 
-const turn = (stopReason: string, ...content: Block[]) => ({ role: 'assistant', stop_reason: stopReason, content });
+/** What Meta reports for every mocked reply, and what `turnUsageOf` should make of it. Meta reports no cache. */
+const reportedUsage = { input_tokens: 900, output_tokens: 45 };
+const turnUsage = { inputTokens: 900, outputTokens: 45, cacheReadTokens: 0, cacheWriteTokens: 0, clearedTokens: 0 };
+
+const turn = (stopReason: string, ...content: Block[]) => ({ role: 'assistant', stop_reason: stopReason, content, usage: reportedUsage });
 const text = (value: string): Block => ({ type: 'text', text: value });
 let nextId = 0;
 const call = (name: string, input: unknown = {}): Block => ({ type: 'tool_use', id: `toolu_${++nextId}`, name, input });
@@ -239,7 +243,7 @@ describe('MuseComputerUseProvider', () => {
       credentials: { platform: 'portal.acme.test', username: 'ahe_bot', password: 's3cret-pass' },
     });
 
-    expect(turns[0]).toEqual({ turn: 1, text: 'Typing [redacted].', toolCalls: ['type {"text":"[redacted]"}'] });
+    expect(turns[0]).toEqual({ turn: 1, text: 'Typing [redacted].', toolCalls: ['type {"text":"[redacted]"}'], usage: turnUsage });
     expect(JSON.stringify(result)).not.toContain('s3cret-pass');
   });
 

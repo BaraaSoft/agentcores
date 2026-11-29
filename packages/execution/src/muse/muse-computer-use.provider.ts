@@ -7,6 +7,7 @@ import type { ComputerUseComponents } from '../computer-use/computer-use-compone
 import type { ComputerUseOptions } from '../computer-use/computer-use-options';
 import { buildTaskPrompt, LAST_TURN_NOTE } from '../computer-use/execution.prompts';
 import type { ExecutionTurn } from '../computer-use/types/execution-turn';
+import { turnUsageOf } from '../computer-use/turn-usage';
 import { DisplayGeometry } from '../geometry/display-geometry';
 import { redactSecrets } from '../utils/redact-secrets';
 import { MuseComputerTools } from './muse-computer-tools';
@@ -220,7 +221,7 @@ export class MuseComputerUseProvider implements ExecutionProvider {
     const toolCalls = message.content.flatMap((block) =>
       block.type === 'tool_use' ? [redactSecrets(`${block.name} ${JSON.stringify(block.input)}`, secrets)] : [],
     );
-    return { turn, text: redactSecrets(this.textOf(message), secrets), toolCalls };
+    return { turn, text: redactSecrets(this.textOf(message), secrets), toolCalls, usage: turnUsageOf(message) };
   }
 
   private textOf(message: Anthropic.Messages.Message): string {

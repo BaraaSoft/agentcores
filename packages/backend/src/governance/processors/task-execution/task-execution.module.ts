@@ -1,5 +1,5 @@
 import type { ExecutionProvider } from '@agentcores/agent-core';
-import { createExecutionProvider } from '@agentcores/execution';
+import { createExecutionProvider, type ExecutionTurn } from '@agentcores/execution';
 import { Logger, Module } from '@nestjs/common';
 import { ConfigModule, type ConfigType } from '@nestjs/config';
 import { IdentityModule } from '../../../identity/identity.module';
@@ -15,6 +15,15 @@ import { TaskExecutionProcessor } from './task-execution.processor';
 import { EXECUTION_PROVIDER } from './task-execution.tokens';
 
 const executionLogger = new Logger('Execution');
+
+/**
+ * One turn's token counts, for the step log. `input` is what we pay full price for, and `cached` is what the
+ * prompt cache covered, so a healthy run shows `cached` far above `input` from the second turn on.
+ */
+const describeUsage = ({ inputTokens, cacheReadTokens, cacheWriteTokens, outputTokens, clearedTokens }: ExecutionTurn['usage']): string => {
+  const counts = `input ${inputTokens}, cached ${cacheReadTokens}, wrote ${cacheWriteTokens}, output ${outputTokens}`;
+  return clearedTokens === 0 ? counts : `${counts}, cleared ${clearedTokens}`;
+};
 
 /**
  * Task level of governance: the worker that loops Task reasoning against the execution layer.
@@ -39,9 +48,9 @@ const executionLogger = new Logger('Execution');
         executionLogger.log(`Computer use runs on ${config.providerName} (${config.modelId})`);
         return createExecutionProvider({
           ...config,
-          onTurn: ({ turn, toolCalls }) => {
+          onTurn: ({ turn, toolCalls, usage }) => {
             paceMeter.recordTurn(toolCalls);
-            executionLogger.debug(`Turn ${turn}: ${toolCalls.length} tool calls`);
+            executionLogger.debug(`Turn ${turn}: ${toolCalls.length} tool calls, ${describeUsage(usage)}`);
           },
         });
       },

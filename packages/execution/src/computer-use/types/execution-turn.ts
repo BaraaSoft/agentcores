@@ -9,4 +9,23 @@ export interface ExecutionTurn {
   readonly text: string;
   /** Each tool call as `name {input JSON}`, in order. */
   readonly toolCalls: readonly string[];
+  /** What this turn cost in tokens. */
+  readonly usage: ExecutionTurnUsage;
+}
+
+/**
+ * The token counts the model reported for one turn. A count the model does not report reads as 0,
+ * so a provider that gives no usage still produces a well-formed turn.
+ */
+export interface ExecutionTurnUsage {
+  /** Prompt tokens billed at the full rate, so the part the cache did not cover. */
+  readonly inputTokens: number;
+  /** Tokens the model wrote. */
+  readonly outputTokens: number;
+  /** Prompt tokens served from the cache, billed at 10% of the input rate. */
+  readonly cacheReadTokens: number;
+  /** Prompt tokens written into the cache, billed at 125% of the input rate. */
+  readonly cacheWriteTokens: number;
+  /** Prompt tokens the API's context management dropped before this turn. */
+  readonly clearedTokens: number;
 }

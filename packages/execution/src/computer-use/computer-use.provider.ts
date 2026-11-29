@@ -1,6 +1,6 @@
 import type { ExecutionProvider, ExecutionResult, ExecutionTask, Screenshot } from '@agentcores/agent-core';
 import type Anthropic from '@anthropic-ai/sdk';
-import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta';
+import type { BetaContextManagementConfig, BetaMessage } from '@anthropic-ai/sdk/resources/beta';
 import { ActionExecutor } from '../actions/action-executor';
 import { AnthropicComputerToolset } from '../anthropic/anthropic-computer-toolset';
 import { TASK_REPORT_TOOL } from '../task-report/task-report-tool';
@@ -9,9 +9,35 @@ import { redactSecrets } from '../utils/redact-secrets';
 import type { ComputerUseComponents } from './computer-use-components';
 import type { ComputerUseOptions } from './computer-use-options';
 import { buildSystemPrompt, buildTaskPrompt, LAST_TURN_NOTE } from './execution.prompts';
+import { turnUsageOf } from './turn-usage';
 import type { ExecutionTurn } from './types/execution-turn';
 
 type ToolRunner = ReturnType<Anthropic['beta']['messages']['toolRunner']>;
+
+type ContextEdits = NonNullable<BetaContextManagementConfig['edits']>;
+
+/** Opts the request into `context_management`, which the API ignores without it. */
+const CONTEXT_MANAGEMENT_BETA = 'context-management-2025-06-27';
+
+/**
+ * How the API trims a task's conversation on the server, so our history stays whole and only the prompt shrinks.
+ *
+ * Screenshots are the whole cost: one is about 1,365 tokens, against about 30 for the click that followed it.
+ * So we clear tool results, which drops the old pictures, and keep everything that carries meaning. The model
+ * still sees every action it took, because `clear_tool_inputs` defaults to false, and it keeps its thinking.
+ *
+ * `keep` counts tool uses, not screenshots. At roughly three tool calls per turn, 30 leaves about nine screens.
+ * `clear_at_least` stops small clears: each one invalidates the cached prefix, so a clear has to be worth it.
+ */
+const CONTEXT_EDITS: ContextEdits = [
+  { type: 'clear_thinking_20251015', keep: 'all' },
+  {
+    type: 'clear_tool_uses_20250919',
+    trigger: { type: 'input_tokens', value: 30_000 },
+    keep: { type: 'tool_uses', value: 30 },
+    clear_at_least: { type: 'input_tokens', value: 10_000 },
+  },
+];
 
 /**
  * The execution layer. Runs one mechanical instruction through Anthropic's computer-use
@@ -50,6 +76,9 @@ export class ComputerUseProvider implements ExecutionProvider {
           tools: [toolset, TASK_REPORT_TOOL],
           messages: [{ role: 'user', content: buildTaskPrompt(task) }],
           max_iterations: task.maxSteps,
+          betas: [CONTEXT_MANAGEMENT_BETA],
+          cache_control: { type: 'ephemeral' },
+          context_management: { edits: CONTEXT_EDITS },
         },
         { signal },
       );
@@ -156,7 +185,7 @@ export class ComputerUseProvider implements ExecutionProvider {
     const toolCalls = message.content.flatMap((block) =>
       block.type === 'tool_use' ? [redactSecrets(`${block.name} ${JSON.stringify(block.input)}`, secrets)] : [],
     );
-    return { turn, text: redactSecrets(this.textOf(message), secrets), toolCalls };
+    return { turn, text: redactSecrets(this.textOf(message), secrets), toolCalls, usage: turnUsageOf(message) };
   }
 
   private textOf(message: BetaMessage): string {

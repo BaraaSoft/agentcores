@@ -8,8 +8,12 @@ import { FakeDesktopDriver } from '../../driver/testing/fake-desktop-driver';
 import { ComputerUseProvider } from '../computer-use.provider';
 import type { ExecutionTurn } from '../types/execution-turn';
 
+/** What the API reports for every mocked reply, and what `turnUsageOf` should make of it. */
+const reportedUsage = { input_tokens: 120, output_tokens: 30, cache_read_input_tokens: 4_000, cache_creation_input_tokens: 0 };
+const turnUsage = { inputTokens: 120, outputTokens: 30, cacheReadTokens: 4_000, cacheWriteTokens: 0, clearedTokens: 0 };
+
 const message = (stopReason: BetaMessage['stop_reason'], content: Partial<BetaContentBlock>[]): BetaMessage =>
-  ({ role: 'assistant', stop_reason: stopReason, content }) as unknown as BetaMessage;
+  ({ role: 'assistant', stop_reason: stopReason, content, usage: reportedUsage }) as unknown as BetaMessage;
 
 const text = (value: string): Partial<BetaContentBlock> => ({ type: 'text', text: value });
 
@@ -104,6 +108,22 @@ describe('ComputerUseProvider', () => {
     expect(JSON.stringify(requests[0])).not.toContain('robot_credentials>\\nusername');
   });
 
+  it('asks the API to cache the prompt and to clear old tool results', async () => {
+    const requests: unknown[] = [];
+    await createProvider(new FakeDesktopDriver(), [reportCall(done)], requests).runTask(task);
+
+    expect(requests[0]).toMatchObject({
+      betas: ['context-management-2025-06-27'],
+      cache_control: { type: 'ephemeral' },
+      context_management: {
+        edits: [
+          { type: 'clear_thinking_20251015', keep: 'all' },
+          { type: 'clear_tool_uses_20250919', keep: { type: 'tool_uses', value: 30 } },
+        ],
+      },
+    });
+  });
+
   it('returns no screenshot unless the task asks for one', async () => {
     const desktop = new FakeDesktopDriver();
     const result = await createProvider(desktop, [reportCall(done)]).runTask(task);
@@ -189,8 +209,8 @@ describe('ComputerUseProvider', () => {
     await provider.runTask({ ...task, credentials: { platform: 'reddit.com', username: 'ahe_bot', password: 's3cret-pass' } });
 
     expect(turns).toEqual([
-      { turn: 1, text: 'Typing the password.', toolCalls: ['computer {"text":"[redacted]"}'] },
-      { turn: 2, text: 'Reporting.', toolCalls: [expect.stringMatching(/^submit_task_report /)] },
+      { turn: 1, text: 'Typing the password.', toolCalls: ['computer {"text":"[redacted]"}'], usage: turnUsage },
+      { turn: 2, text: 'Reporting.', toolCalls: [expect.stringMatching(/^submit_task_report /)], usage: turnUsage },
     ]);
   });
 
