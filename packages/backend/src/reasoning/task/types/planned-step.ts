@@ -5,6 +5,8 @@
 export interface PlannedStep {
   /** Concrete instruction for the execution layer; the question for the owner when `needsHumanJudgment`. */
   readonly instruction: string;
+  /** The finish test for `instruction`, as a state the agent can confirm itself. Empty when there is none. */
+  readonly doneWhen: string;
   readonly rationale: string;
   /** Site the step acts on, e.g. `example.com`, so the processor can supply that account's login. `null` when none. */
   readonly platform: string | null;

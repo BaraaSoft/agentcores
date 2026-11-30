@@ -33,12 +33,14 @@ export class TaskReasoningService {
 
     const rationale = output.rationale.trim();
     if (output.isTaskDone) {
-      return { instruction: '', rationale, platform: null, needsHumanJudgment: false, isTaskDone: true };
+      return { instruction: '', doneWhen: '', rationale, platform: null, needsHumanJudgment: false, isTaskDone: true };
     }
     const instruction = output.instruction.trim();
     if (instruction === '') throw new Error(`Task reasoning planned an empty step for "${input.taskAction}"`);
     return {
       instruction,
+      // A missing finish test is not worth failing a Task over: the step runs without one, as it did before.
+      doneWhen: output.needsHumanJudgment ? '' : output.doneWhen.trim(),
       rationale,
       platform: output.platform?.trim().toLowerCase() || null,
       needsHumanJudgment: output.needsHumanJudgment,

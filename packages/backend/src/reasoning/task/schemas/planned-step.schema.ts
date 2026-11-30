@@ -20,8 +20,17 @@ export const PLANNED_STEP_SCHEMA = z.object({
     .string()
     .describe(
       'The next step for the computer-use agent, complete on its own: where to go, what to do, any text to type in full, ' +
-        'how to tell it is done, and which numbers to read back. When needsHumanJudgment, the question for the owner. ' +
+        'and which numbers to read back. When needsHumanJudgment, the question for the owner. ' +
         'Empty when isTaskDone.',
+    ),
+  doneWhen: z
+    .string()
+    .describe(
+      'The finish test for this step: the end state the agent can confirm for itself once the step is over, in one or ' +
+        'two sentences. Write what will be true then, not a repeat of the instruction. Make it something the agent can ' +
+        'observe: what the screen shows, what a page, file, or record now contains, or which facts it has read and can ' +
+        'report back. Never write a test it cannot run, such as "the research is complete" or "the tone is right". ' +
+        'Cover this step only, never a later step or the whole Task. Empty when isTaskDone or needsHumanJudgment.',
     ),
   platform: z
     .string()

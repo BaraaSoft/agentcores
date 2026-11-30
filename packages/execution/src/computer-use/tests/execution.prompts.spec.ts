@@ -35,4 +35,21 @@ describe('buildTaskPrompt', () => {
     expect(prompt).not.toContain('<scope>');
     expect(prompt).toBe('<instruction>\nDraw the Direction 1 mark.\n</instruction>\n\n<context>\nVoice: calm.\n</context>');
   });
+
+  it('puts the finish test straight after the instruction, so the model reads both before the rest', () => {
+    const prompt = buildTaskPrompt({
+      ...TASK,
+      doneWhen: 'The mark is on the Figma canvas and the file shows "Saved".',
+      scope: { taskAction: 'Design Direction 1 in Figma', laterTasks: [] },
+    });
+
+    expect(prompt).toContain('<done_when>\nThe mark is on the Figma canvas and the file shows "Saved".\n</done_when>');
+    expect(prompt.indexOf('</instruction>')).toBeLessThan(prompt.indexOf('<done_when>'));
+    expect(prompt.indexOf('</done_when>')).toBeLessThan(prompt.indexOf('<scope>'));
+  });
+
+  it('leaves the finish test out when the step has none, so a step without one reads as it did before', () => {
+    expect(buildTaskPrompt({ ...TASK, doneWhen: '   ' })).not.toContain('<done_when>');
+    expect(buildTaskPrompt(TASK)).not.toContain('<done_when>');
+  });
 });

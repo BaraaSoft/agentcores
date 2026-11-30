@@ -32,6 +32,7 @@ const answer = (changes: Record<string, unknown> = {}) => ({
   isTaskDone: false,
   needsHumanJudgment: false,
   instruction: ' Open reddit.com/r/AICompanion and report the top post of the week. ',
+  doneWhen: ' The top post of the week is open and its title and score are readable. ',
   platform: ' Reddit.com ',
   ...changes,
 });
@@ -53,6 +54,7 @@ describe('TaskReasoningService', () => {
 
       expect(step).toEqual({
         instruction: 'Open reddit.com/r/AICompanion and report the top post of the week.',
+        doneWhen: 'The top post of the week is open and its title and score are readable.',
         rationale: 'Start by opening the subreddit.',
         platform: 'reddit.com',
         needsHumanJudgment: false,
@@ -154,6 +156,7 @@ describe('TaskReasoningService', () => {
 
       await expect(t.service.planNextStep(INPUT)).resolves.toEqual({
         instruction: '',
+        doneWhen: '',
         rationale: 'Found it.',
         platform: null,
         needsHumanJudgment: false,
@@ -172,6 +175,23 @@ describe('TaskReasoningService', () => {
         needsHumanJudgment: true,
         platform: null,
       });
+    });
+
+    it('drops the finish test from a question for the owner, since nobody runs it on a screen', async () => {
+      const t = setup();
+      t.model.completeStructured.mockResolvedValue(answer({ needsHumanJudgment: true, instruction: 'Pay $20?' }));
+
+      expect((await t.service.planNextStep(INPUT)).doneWhen).toBe('');
+    });
+
+    it('runs a step with no finish test rather than failing the Task over it', async () => {
+      const t = setup();
+      t.model.completeStructured.mockResolvedValue(answer({ doneWhen: '   ' }));
+
+      const step = await t.service.planNextStep(INPUT);
+
+      expect(step.doneWhen).toBe('');
+      expect(step.instruction).not.toBe('');
     });
 
     it('treats a blank platform as no platform', async () => {

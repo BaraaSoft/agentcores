@@ -26,6 +26,7 @@ const CREDENTIALS: AccountCredentials = { platform: 'reddit.com', username: 'ahe
 function step(overrides: Partial<PlannedStep> = {}): PlannedStep {
   return {
     instruction: 'Open reddit.com/r/AICompanion and read the top post',
+    doneWhen: 'The top post of r/AICompanion is open and its title and body are readable',
     rationale: 'Need the thread before replying',
     platform: null,
     needsHumanJudgment: false,
@@ -373,6 +374,20 @@ describe('TaskExecutionProcessor', () => {
     expect(t.identity.getCredentials).toHaveBeenCalledWith({ workflowId: WORKFLOW_ID, platform: 'reddit.com' });
     expect(t.execution.runTask).toHaveBeenCalledWith(expect.objectContaining({ taskId: TASK_ID, credentials: CREDENTIALS }));
     expect(JSON.stringify(t.reasoning.planNextStep.mock.calls)).not.toContain(CREDENTIALS.password);
+  });
+
+  it("sends the step's finish test with it, so the execution layer knows where to stop", async () => {
+    const t = setup();
+    t.reasoning.planNextStep
+      .mockResolvedValueOnce(step({ doneWhen: 'The reply is published and visible under the thread' }))
+      .mockResolvedValueOnce(step({ isTaskDone: true }));
+    t.execution.runTask.mockResolvedValueOnce(result());
+
+    await t.run();
+
+    expect(t.execution.runTask).toHaveBeenCalledWith(
+      expect.objectContaining({ doneWhen: 'The reply is published and visible under the thread' }),
+    );
   });
 
   it('refuses a step whose instruction mentions a sealed topic, without executing it', async () => {

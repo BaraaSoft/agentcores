@@ -16,7 +16,10 @@ const STEPS = `
     Write qualities, never measurements such as sizes, positions, or percentages, unless the brief fixes them.
   - For a refinement: what to keep from the current version, and the quality the change must reach. When the piece
     lacks an idea, ask for a new concept or composition, not bigger or smaller parts.
-  - The finish line: the work saved, then a report of where it lives and one sentence on how it looks.
+* Every step also needs its finish test, in doneWhen. A long design session has no natural end, so this is what stops
+  it. Name the state the agent can see for itself: the piece built in the tool, looked over once at its real viewing
+  size, its weak points fixed in one round, and the file saved. Describe what the screen must show, never
+  measurements, and never a judgment it cannot make, such as "the design is good".
 * Use the results so far, and the earlier Tasks' results. Always work on the piece they name; never start a new one
   when one already exists.
 * Never plan a step that only measures or re-checks positions, sizes, or colours. Judge the look, not the numbers.

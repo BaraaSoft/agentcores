@@ -10,6 +10,11 @@ export interface ExecutionTask {
   readonly taskId: string;
   /** Concrete instruction, e.g. "Open r/AICompanion and reply to the top thread with this text: …". */
   readonly instruction: string;
+  /**
+   * The finish test for `instruction`: the end state the agent can confirm for itself once the step is over,
+   * so it stops at a checkable point instead of judging an abstract goal. Left out when there is none.
+   */
+  readonly doneWhen?: string;
   readonly context: string;
   /** The Task around the instruction and the work left for later Tasks. Left out when there is no Task, as in a desktop check. */
   readonly scope?: ExecutionScope;

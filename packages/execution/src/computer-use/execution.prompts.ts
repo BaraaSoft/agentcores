@@ -35,6 +35,14 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
 * If a CAPTCHA, a verification code, a "verify it's you" check, an account restriction, or a rate-limit warning appears, don't try to get past it. Stop and report it as a blocker — a planner above you decides what to do next.
 </IMPORTANT>
 
+<WHEN_YOU_ARE_DONE>
+* The task may come with a <done_when> block. It is the finish test for this instruction, written so you can check it yourself.
+* After each screenshot, read <done_when> and ask whether it holds now. Say so in your one sentence about the screen.
+* The moment it holds, call submit_task_report alone with status "done". Don't take another action, don't look for more to do, and don't tidy anything it didn't ask for.
+* While it doesn't hold, keep working towards it. If two different approaches have both failed to reach it, report what you have instead of trying a third.
+* <done_when> is the whole finish line. Work the screen shows but <done_when> doesn't name is not yours.
+</WHEN_YOU_ARE_DONE>
+
 <TASK_REPORT>
 * End every task by calling submit_task_report: when the instruction is done, when you're blocked, or when you're certain it can't be done. A task that ends any other way counts as failed.
 * Call it alone, after a screenshot has confirmed the final state — never in the same turn as computer actions.
@@ -68,11 +76,14 @@ Do only what the instruction asks. When it is done, report, even if the screen s
 }
 
 /**
- * The opening user message for one task: the instruction, its scope, its context, and the account login when one
- * is supplied. The instruction comes first, which improves click accuracy on the first screenshot.
+ * The opening user message for one task: the instruction, its finish test, its scope, its context, and the account
+ * login when one is supplied. The instruction comes first, which improves click accuracy on the first screenshot,
+ * and the finish test follows it so the model reads both before it sees anything else.
  */
 export function buildTaskPrompt(task: ExecutionTask): string {
   const sections = [`<instruction>\n${task.instruction}\n</instruction>`];
+  const doneWhen = task.doneWhen?.trim();
+  if (doneWhen !== undefined && doneWhen !== '') sections.push(`<done_when>\n${doneWhen}\n</done_when>`);
   if (task.scope !== undefined) sections.push(renderScope(task.scope));
   sections.push(`<context>\n${task.context}\n</context>`);
   if (task.credentials !== null) {

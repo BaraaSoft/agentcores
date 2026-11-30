@@ -222,6 +222,7 @@ export class TaskExecutionProcessor extends LoggedWorkerHost {
     const { finalScreenshot, ...result } = await this.executionProvider.runTask({
       taskId: run.task.id,
       instruction: step.instruction,
+      doneWhen: step.doneWhen,
       scope: { taskAction: run.task.action, laterTasks: run.laterTasks },
       context: this.executionContext(run),
       maxSteps: skill.maxExecutionSteps,

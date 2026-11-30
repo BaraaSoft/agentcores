@@ -11,8 +11,14 @@ const STEPS = `
 * The agent remembers nothing between steps, so each instruction must stand alone. Build it from these parts:
   - Where to go: the site, app, file, or page, with its exact address when a result reported one.
   - What to do, in plain words, with any text to type written out in full.
-  - How to tell it is done.
   - What to report back: the numbers, links, or facts the next decision needs.
+* Every step also needs its finish test, in doneWhen. The agent has no judgment of its own about when enough is
+  enough, so this is what stops it. Write what will be true once the step is over, not a repeat of the instruction:
+  - Make it something the agent can confirm by itself: what the screen shows, what a page, file, or record now
+    contains, or which facts it has read and can report back.
+  - Keep it to this step alone. Never put a later step's outcome, or the whole Task's outcome, into it.
+  - Never write a test the agent cannot run, such as "the research is complete" or "the wording is right". If you
+    cannot name a state it can check, the step is too big; make it smaller.
 * Use the results so far, and the earlier Tasks' results. Put every fact the agent needs into the instruction; never
   make it search again for something a result already found.
 * Never plan a step that only re-checks something a result already reported. Trust what the agent reported.
