@@ -12,6 +12,7 @@ import { normalizeLooseReport } from '../task-report/normalize-loose-report';
 import { TASK_REPORT_TOOL } from '../task-report/task-report-tool';
 import { redactSecrets } from '../utils/redact-secrets';
 import { ContextWindow, type WindowLimits } from './context-window';
+import { CLEAR_AT_LEAST, IMAGE_TOKENS, PROMPTS_KEPT } from './local-llm.constants';
 import type { LocalComputerUseComponents } from './local-computer-use-components';
 import type { LocalComputerUseOptions } from './local-computer-use-options';
 import { type CapturedScreen, LocalConversation } from './local-conversation';
@@ -22,14 +23,6 @@ type ToolMessage = OpenAI.Chat.Completions.ChatCompletionToolMessageParam;
 
 /** How many times a turn without a tool call is answered with a nudge before the task ends without a report. */
 const MAX_NUDGES = 2;
-/** The system prompt and the task prompt, which carry the objective and so outlive every trim. */
-const PROMPTS_KEPT = 2;
-
-/** What one picture costs a server. Measured on llama.cpp at `--image-min-tokens 1024`: 1,081 tokens. */
-const IMAGE_TOKENS = 1100;
-
-/** How much one trim frees, so the server reuses its cached prefix for several turns between trims. */
-const CLEAR_AT_LEAST = 4096;
 
 const NUDGE =
   'Every turn must call a tool. If the instruction is finished, or you are blocked, call submit_task_report alone now; otherwise take your next action.';

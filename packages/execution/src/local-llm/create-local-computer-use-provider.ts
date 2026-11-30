@@ -6,12 +6,10 @@ import { MacosDesktopDriver } from '../driver/macos/macos-desktop-driver';
 import { TaskReportParser } from '../task-report/task-report-parser';
 import { QWEN_DIALECT } from './dialects/qwen.dialect';
 import { LocalComputerUseProvider } from './local-computer-use.provider';
+import { DEFAULT_CONTEXT_SIZE, DEFAULT_MAX_TOKENS } from './local-llm.constants';
 
 /** A local server needs no key, but the SDK refuses to start without one, so it gets a placeholder. */
 const NO_KEY = 'not-needed';
-
-/** The window to assume when the owner does not say. It is what a 27B vision model fits on a 16 GB card. */
-const DEFAULT_CONTEXT_SIZE = 16_384;
 
 /**
  * Builds a LocalComputerUseProvider wired to the real Mac display and input, against the OpenAI-compatible
@@ -33,9 +31,7 @@ export function createLocalComputerUseProvider(options: ComputerUseProviderOptio
     },
     {
       modelId: options.modelId,
-      // A reply is a few tool calls, so it never passes a few hundred tokens, and the reservation it forces
-      // comes out of the same window the screenshots need.
-      maxTokens: options.maxTokens ?? 1024,
+      maxTokens: options.maxTokens ?? DEFAULT_MAX_TOKENS,
       maxScreenshotSize: { width: options.maxScreenshotWidth ?? 1280, height: options.maxScreenshotHeight ?? 800 },
       settleDelayMs: options.settleDelayMs ?? 300,
       onTurn: options.onTurn ?? null,
