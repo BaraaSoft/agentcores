@@ -1,5 +1,8 @@
-/** Max plan → execute rounds for one Task before it is failed. */
-export const MAX_TASK_ITERATIONS = 12;
+/**
+ * Max plan → execute rounds for one Task before it is failed. Set for the smaller steps `doneWhen` asks for:
+ * a step with a checkable finish line is a narrower piece of work, so a Task needs more of them.
+ */
+export const MAX_TASK_ITERATIONS = 24;
 
 /** The latest earlier Tasks of the Job that go into the execution context; Task reasoning sees them all. */
 export const EARLIER_TASKS_IN_EXECUTION_CONTEXT = 10;
