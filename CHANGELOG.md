@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.6](https://github.com/BaraaSoft/agentcores/compare/v0.1.5...v0.1.6) (2026-11-29)
+
+
+### Bug fixes
+
+* update model IDs and configurations for Qwen execution ([0ffe7a9](https://github.com/BaraaSoft/agentcores/commit/0ffe7a9ad06863c2c0d7e3a39784b81a5a305caa))
+
+
+### Performance
+
+* add EXECUTION_THINKING option for local model reasoning control ([8538271](https://github.com/BaraaSoft/agentcores/commit/8538271fddc262ec0809ff75b8983a57803d3600))
+* add JPEG encoding functionality for image processing ([980a578](https://github.com/BaraaSoft/agentcores/commit/980a578b079f231aa02480cae9e0ae39bf56a09e))
+* add local model execution support and update dependencies ([65b4e04](https://github.com/BaraaSoft/agentcores/commit/65b4e04b2f0d8990a42383886635e93163890750))
+* enhance execution provider options and add support for local model ([14681dd](https://github.com/BaraaSoft/agentcores/commit/14681dd1bb2f71fd5cd7e73c19378151bb841f50))
+* enhance execution tracking with token usage metrics ([3897ab8](https://github.com/BaraaSoft/agentcores/commit/3897ab898f1ffb47d48275e4231fb1bfe570bd85))
+* enhance local model execution with screen capture and logging improvements ([f089c09](https://github.com/BaraaSoft/agentcores/commit/f089c09e6bc66b57b1dc25f9604afa68ab26e2ae))
+
 ## [0.1.5](https://github.com/BaraaSoft/agentcores/compare/v0.1.4...v0.1.5) (2026-11-17)
 
 
