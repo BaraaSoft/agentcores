@@ -66,6 +66,7 @@ describe('LocalComputerUseProvider', () => {
     onTurn: null,
     dialect: QWEN_DIALECT,
     isThinkingEnabled: false,
+    contextSize: 16_384,
   };
 
   const createProvider = (
@@ -107,14 +108,11 @@ describe('LocalComputerUseProvider', () => {
       'resize 1280x800',
       'capture',
       'resize 1280x800',
-      // The opening view is no longer the current screen, so it is shrunk to stay inside the request size limit.
-      'toJpeg q60 x0.5',
       'moveTo 720,450',
       'click left x1',
       'type demo@acme.test',
       'capture',
       'resize 1280x800',
-      'toJpeg q60 x0.5',
     ]);
     expect(requests[0].model).toBe('ai/qwen3.5:9b-q4_K_XL');
     expect(requests[0].messages[0]).toMatchObject({ role: 'system', content: expect.stringContaining('Screenshots are 1280x800 pixels') });

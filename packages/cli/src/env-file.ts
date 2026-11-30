@@ -45,6 +45,8 @@ EXECUTION_BASE_URL=${DEFAULT_LOCAL_BASE_URL}
 # Only read when EXECUTION_PROVIDER is local: whether the model reasons before it answers, on or off.
 # Off is faster, and on Qwen3.5 it placed a click no worse.
 EXECUTION_THINKING=off
+# The context window for execution. Set it when you run a local model, to the size your server uses.
+EXECUTION_CONTEXT_SIZE=
 
 SCREENSHOT_MAX_WIDTH=1280
 SCREENSHOT_MAX_HEIGHT=800

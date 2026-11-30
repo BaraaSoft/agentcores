@@ -5,6 +5,7 @@ const EXECUTION_ENV = [
   'EXECUTION_MODEL_ID',
   'EXECUTION_BASE_URL',
   'EXECUTION_THINKING',
+  'EXECUTION_CONTEXT_SIZE',
   'ANTHROPIC_API_KEY',
   'META_API_KEY',
   'SCREENSHOT_MAX_WIDTH',
@@ -32,9 +33,15 @@ describe('executionConfig', () => {
       baseUrl: 'http://localhost:12434/engines/v1',
       modelId: 'claude-sonnet-5-5',
       isThinkingEnabled: false,
+      contextSize: undefined,
       maxScreenshotWidth: 1280,
       maxScreenshotHeight: 800,
     });
+  });
+
+  it('takes the local server context window from the env, and leaves it to the provider when unset', () => {
+    expect(load({ EXECUTION_PROVIDER: 'local', EXECUTION_CONTEXT_SIZE: '32768' })).toMatchObject({ contextSize: 32_768 });
+    expect(load({ EXECUTION_PROVIDER: 'local' }).contextSize).toBeUndefined();
   });
 
   it('lets the owner turn the local model thinking back on', () => {

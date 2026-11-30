@@ -84,10 +84,6 @@ export class FakeDesktopDriver implements DesktopDriver {
         calls.push(`scaleToFit ${box.width}x${box.height}`);
         return image(`scaled ${box.width}x${box.height}`);
       },
-      toJpeg: async (source: CapturedImage, { quality, scale }: { quality: number; scale: number }) => {
-        calls.push(`toJpeg q${quality} x${scale}`);
-        return Buffer.from(`jpeg(${source.data.toString()})`);
-      },
     };
   }
 

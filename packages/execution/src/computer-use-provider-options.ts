@@ -17,6 +17,11 @@ export interface ComputerUseProviderOptions {
    * does the thinking cost the owner's own seconds. It defaults to off.
    */
   readonly isThinkingEnabled?: boolean;
+  /**
+   * The context window the served model was started with. Only a self-hosted provider reads it, because only
+   * there does an oversized prompt come back as an error rather than being trimmed for us.
+   */
+  readonly contextSize?: number;
   readonly maxTokens?: number;
   readonly maxScreenshotWidth?: number;
   readonly maxScreenshotHeight?: number;

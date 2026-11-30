@@ -10,6 +10,9 @@ import { LocalComputerUseProvider } from './local-computer-use.provider';
 /** A local server needs no key, but the SDK refuses to start without one, so it gets a placeholder. */
 const NO_KEY = 'not-needed';
 
+/** The window to assume when the owner does not say. It is what a 27B vision model fits on a 16 GB card. */
+const DEFAULT_CONTEXT_SIZE = 16_384;
+
 /**
  * Builds a LocalComputerUseProvider wired to the real Mac display and input, against the OpenAI-compatible
  * server at `options.baseUrl`. A local model answers slowly, so the request timeout is generous: a screenshot
@@ -38,6 +41,7 @@ export function createLocalComputerUseProvider(options: ComputerUseProviderOptio
       onTurn: options.onTurn ?? null,
       dialect: QWEN_DIALECT,
       isThinkingEnabled: options.isThinkingEnabled ?? false,
+      contextSize: options.contextSize ?? DEFAULT_CONTEXT_SIZE,
     },
   );
 }

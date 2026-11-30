@@ -11,9 +11,10 @@ import { DisplayGeometry } from '../geometry/display-geometry';
 import { normalizeLooseReport } from '../task-report/normalize-loose-report';
 import { TASK_REPORT_TOOL } from '../task-report/task-report-tool';
 import { redactSecrets } from '../utils/redact-secrets';
+import { ContextWindow, type WindowLimits } from './context-window';
 import type { LocalComputerUseComponents } from './local-computer-use-components';
 import type { LocalComputerUseOptions } from './local-computer-use-options';
-import { type CapturedScreen, type ConversationLimits, LocalConversation, type ScreenImage } from './local-conversation';
+import { type CapturedScreen, LocalConversation } from './local-conversation';
 
 type ToolCallMessage = OpenAI.Chat.Completions.ChatCompletionMessageToolCall;
 type FunctionCall = OpenAI.Chat.Completions.ChatCompletionMessageFunctionToolCall;
@@ -21,20 +22,14 @@ type ToolMessage = OpenAI.Chat.Completions.ChatCompletionToolMessageParam;
 
 /** How many times a turn without a tool call is answered with a nudge before the task ends without a report. */
 const MAX_NUDGES = 2;
-/**
- * What the screenshot history may cost one request, under the two caps a local server imposes.
- *
- * The byte cap is the request body: Docker Model Runner rejects anything over 10 MiB with `400 request too
- * large`, so the budget sits well under that to leave room for the text and the tools.
- *
- * The count is the context window. A server charges a flat rate per picture, whatever its size, and refuses a
- * prompt larger than its window rather than trimming it. Against a 16k window charging about 1,100 tokens a
- * picture, six leaves room for the reply, the preamble, and thirty turns of text.
- */
-const LIMITS: ConversationLimits = { screenshots: 6, screenshotBytes: 6 * 1024 * 1024 };
+/** The system prompt and the task prompt, which carry the objective and so outlive every trim. */
+const PROMPTS_KEPT = 2;
 
-/** How an older screenshot is shrunk: half the width, and JPEG rather than PNG. Together that is about 20x. */
-const HISTORY_IMAGE = { quality: 60, scale: 0.5 };
+/** What one picture costs a server. Measured on llama.cpp at `--image-min-tokens 1024`: 1,081 tokens. */
+const IMAGE_TOKENS = 1100;
+
+/** How much one trim frees, so the server reuses its cached prefix for several turns between trims. */
+const CLEAR_AT_LEAST = 4096;
 
 const NUDGE =
   'Every turn must call a tool. If the instruction is finished, or you are blocked, call submit_task_report alone now; otherwise take your next action.';
@@ -64,7 +59,7 @@ export class LocalComputerUseProvider implements ExecutionProvider {
   constructor(
     private readonly components: LocalComputerUseComponents,
     private readonly options: LocalComputerUseOptions,
-  ) {}
+  ) { }
 
   /**
    * Executes the instruction end to end. Stops when the model calls `submit_task_report` alone, `task.maxSteps`
@@ -85,12 +80,13 @@ export class LocalComputerUseProvider implements ExecutionProvider {
     };
     const system = `${this.options.dialect.systemPreamble(screenshotSize)}
 ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
-    const conversation = new LocalConversation(system, buildTaskPrompt(task), LIMITS, (image) => this.shrink(image));
+    const conversation = new LocalConversation(system, buildTaskPrompt(task));
     const definitions = [...desk.tools.schemas(), TASK_REPORT_SCHEMA].map(asFunctionTool);
+    const window = new ContextWindow(this.windowLimits(definitions));
     const secrets = task.credentials === null ? [] : [task.credentials.password];
 
     const opening = await this.captureScreen(geometry);
-    if (opening !== null) await conversation.addScreen(opening);
+    if (opening !== null) conversation.addScreen(opening);
 
     let stepsTaken = 0;
     let nudges = 0;
@@ -102,7 +98,7 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
           {
             model: this.options.modelId,
             max_tokens: this.options.maxTokens,
-            messages: [...conversation.messages],
+            messages: window.fit(conversation.messages),
             tools: definitions,
             ...this.thinkingParams(),
           },
@@ -126,7 +122,7 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
         if (report === null) {
           const { results, screens } = await this.perform(calls, desk, signal);
           const seen = screens.length > 0 ? screens : await this.currentScreen(geometry);
-          await conversation.addToolResults(results, seen, stepsTaken === task.maxSteps - 1 ? LAST_TURN_NOTE : undefined);
+          conversation.addToolResults(results, seen, stepsTaken === task.maxSteps - 1 ? LAST_TURN_NOTE : undefined);
         }
       }
     } catch (error) {
@@ -143,6 +139,18 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
     if (task.returnsScreenshot !== true) return { ...state, stepsTaken };
     const finalScreenshot = await this.captureFinalScreen(geometry);
     return finalScreenshot === null ? { ...state, stepsTaken } : { ...state, stepsTaken, finalScreenshot };
+  }
+
+  /** What the served model's window allows one prompt, with room left for the reply it has to write. */
+  private windowLimits(definitions: readonly unknown[]): WindowLimits {
+    return {
+      size: this.options.contextSize,
+      reserved: this.options.maxTokens,
+      fixed: Math.ceil(JSON.stringify(definitions).length / 4),
+      clearAtLeast: CLEAR_AT_LEAST,
+      imageTokens: IMAGE_TOKENS,
+      keep: PROMPTS_KEPT,
+    };
   }
 
   /**
@@ -275,29 +283,13 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
     }
   }
 
-  /**
-   * Shrinks one screenshot that the conversation no longer shows as the current screen. A failed re-encode
-   * returns the picture unchanged, since a larger history is better than a lost one.
-   */
-  private async shrink(image: ScreenImage): Promise<ScreenImage> {
-    try {
-      const data = await this.components.desktop.images.toJpeg(
-        { data: Buffer.from(image.base64, 'base64'), mediaType: 'image/png' },
-        HISTORY_IMAGE,
-      );
-      return { mediaType: 'image/jpeg', base64: data.toString('base64') };
-    } catch {
-      return image;
-    }
-  }
-
   /** Fails closed: without both macOS permissions, captures are blank and input is silently dropped. */
   private async assertPermissions(): Promise<void> {
     const { canControlInput, canCaptureScreen } = await this.components.desktop.checkPermissions();
     if (!canControlInput || !canCaptureScreen) {
       throw new Error(
         `Desktop permissions missing (Accessibility: ${canControlInput}, Screen Recording: ${canCaptureScreen}). ` +
-          'Grant them to the Node process, e.g. with `pnpm --filter @agentcores/execution check:desktop`.',
+        'Grant them to the Node process, e.g. with `pnpm --filter @agentcores/execution check:desktop`.',
       );
     }
   }

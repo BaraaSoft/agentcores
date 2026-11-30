@@ -11,4 +11,10 @@ export interface LocalComputerUseOptions extends ComputerUseOptions {
    * any better. `EXECUTION_THINKING=on` turns it back on for a model that needs it.
    */
   readonly isThinkingEnabled: boolean;
+
+  /**
+   * The context window the server was started with. Only a self-hosted model needs it: a hosted API trims a
+   * long history for you, and a local server answers one with an error instead.
+   */
+  readonly contextSize: number;
 }
