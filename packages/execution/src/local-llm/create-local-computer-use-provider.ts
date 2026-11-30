@@ -30,7 +30,9 @@ export function createLocalComputerUseProvider(options: ComputerUseProviderOptio
     },
     {
       modelId: options.modelId,
-      maxTokens: options.maxTokens ?? 4096,
+      // A reply is a few tool calls, so it never passes a few hundred tokens, and the reservation it forces
+      // comes out of the same window the screenshots need.
+      maxTokens: options.maxTokens ?? 1024,
       maxScreenshotSize: { width: options.maxScreenshotWidth ?? 1280, height: options.maxScreenshotHeight ?? 800 },
       settleDelayMs: options.settleDelayMs ?? 300,
       onTurn: options.onTurn ?? null,

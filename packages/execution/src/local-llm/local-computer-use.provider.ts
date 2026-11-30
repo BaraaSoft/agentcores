@@ -22,10 +22,16 @@ type ToolMessage = OpenAI.Chat.Completions.ChatCompletionToolMessageParam;
 /** How many times a turn without a tool call is answered with a nudge before the task ends without a report. */
 const MAX_NUDGES = 2;
 /**
- * What the screenshot history may cost one request. Docker Model Runner rejects a body over 10 MiB outright,
- * with `400 request too large`, so the budget sits well under that to leave room for the text and the tools.
+ * What the screenshot history may cost one request, under the two caps a local server imposes.
+ *
+ * The byte cap is the request body: Docker Model Runner rejects anything over 10 MiB with `400 request too
+ * large`, so the budget sits well under that to leave room for the text and the tools.
+ *
+ * The count is the context window. A server charges a flat rate per picture, whatever its size, and refuses a
+ * prompt larger than its window rather than trimming it. Against a 16k window charging about 1,100 tokens a
+ * picture, six leaves room for the reply, the preamble, and thirty turns of text.
  */
-const LIMITS: ConversationLimits = { screenshots: 15, screenshotBytes: 6 * 1024 * 1024 };
+const LIMITS: ConversationLimits = { screenshots: 6, screenshotBytes: 6 * 1024 * 1024 };
 
 /** How an older screenshot is shrunk: half the width, and JPEG rather than PNG. Together that is about 20x. */
 const HISTORY_IMAGE = { quality: 60, scale: 0.5 };

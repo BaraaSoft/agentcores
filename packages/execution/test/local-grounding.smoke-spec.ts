@@ -17,11 +17,17 @@ import { type Box, distanceTo, hits, syntheticScreen } from './synthetic-screen'
 
 const BASE_URL = process.env.EXECUTION_BASE_URL || DEFAULT_LOCAL_BASE_URL;
 const MODEL_ID = process.env.EXECUTION_MODEL_ID || 'ai/qwen3.5:9b-q4_K_XL';
-const SCREEN = { width: 1280, height: 800 };
+/** The size the backend sends, so a smaller screen can be scored before it is set in `.env`. */
+const SCREEN = {
+  width: Number(process.env.SCREENSHOT_MAX_WIDTH || 1280),
+  height: Number(process.env.SCREENSHOT_MAX_HEIGHT || 800),
+};
 /** The grid the Qwen vision family was trained on, and the one it falls back to whatever the prompt says. */
 const NORMALIZED = 1000;
 
-const BOXES: Box[] = [
+/** The targets, in the 1280x800 space they were chosen in. `BOXES` scales them to whatever `SCREEN` is. */
+const REFERENCE = { width: 1280, height: 800 };
+const REFERENCE_BOXES: Box[] = [
   [391, 234, 591, 290],
   [464, 129, 664, 185],
   [134, 628, 334, 684],
@@ -29,6 +35,12 @@ const BOXES: Box[] = [
   [656, 139, 856, 195],
   [991, 599, 1191, 655],
 ];
+
+const BOXES: Box[] = REFERENCE_BOXES.map(([x0, y0, x1, y1]) => {
+  const across = SCREEN.width / REFERENCE.width;
+  const down = SCREEN.height / REFERENCE.height;
+  return [Math.round(x0 * across), Math.round(y0 * down), Math.round(x1 * across), Math.round(y1 * down)];
+});
 
 const CLICK_TOOL: OpenAI.Chat.Completions.ChatCompletionTool = {
   type: 'function',
@@ -61,6 +73,7 @@ interface Answer {
   readonly point: { x: number; y: number } | null;
   readonly seconds: number;
   readonly outputTokens: number;
+  readonly promptTokens: number;
 }
 
 async function askForClick(base64: string, isThinking: boolean): Promise<Answer> {
@@ -85,16 +98,17 @@ async function askForClick(base64: string, isThinking: boolean): Promise<Answer>
 
   const seconds = (Date.now() - startedAt) / 1000;
   const outputTokens = completion.usage?.completion_tokens ?? 0;
+  const promptTokens = completion.usage?.prompt_tokens ?? 0;
   const call = completion.choices[0]?.message.tool_calls?.[0];
-  if (call === undefined || call.type !== 'function') return { point: null, seconds, outputTokens };
+  if (call === undefined || call.type !== 'function') return { point: null, seconds, outputTokens, promptTokens };
   const { coordinate } = JSON.parse(call.function.arguments) as { coordinate: [number, number] };
-  return { point: { x: coordinate[0], y: coordinate[1] }, seconds, outputTokens };
+  return { point: { x: coordinate[0], y: coordinate[1] }, seconds, outputTokens, promptTokens };
 }
 
 /** The conversion the shipped dialect applies, so a change there shows up in this score. */
 const rescale = (point: { x: number; y: number }) => QWEN_DIALECT.toScreenshotPoint(point, SCREEN);
 
-describe(`Local model grounding (${MODEL_ID})`, () => {
+describe(`Local model grounding (${MODEL_ID} at ${SCREEN.width}x${SCREEN.height})`, () => {
   const screens = BOXES.map((box) => syntheticScreen(SCREEN.width, SCREEN.height, box));
   let isLive = false;
 
@@ -124,7 +138,8 @@ describe(`Local model grounding (${MODEL_ID})`, () => {
       `thinking ${isThinking ? 'on ' : 'off'}: ` +
         `hits as pixels ${asPixels}/${screens.length}, hits as 0-${NORMALIZED} grid ${asNormalized}/${screens.length}, ` +
         `mean miss once rescaled ${mean(drift).toFixed(0)} px, ` +
-        `${mean(answers.map((answer) => answer.seconds)).toFixed(1)}s and ` +
+        `${mean(answers.map((answer) => answer.seconds)).toFixed(1)}s, ` +
+        `${Math.round(mean(answers.map((answer) => answer.promptTokens)))} prompt and ` +
         `${Math.round(mean(answers.map((answer) => answer.outputTokens)))} output tokens per answer`,
     );
   });
