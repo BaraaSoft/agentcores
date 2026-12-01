@@ -10,8 +10,8 @@ import type { PlannedTask } from './types/planned-task';
 /** One line per skill for the planner. A `Record`, so a new skill type fails the build until it is described. */
 const TASK_SKILL_GUIDE: Readonly<Record<TaskSkillType, string>> = {
   creative_design:
-    'visual design work in any design tool or editor. One Task can run a long session and do a whole design, and ' +
-    'the final screen comes back so the work can be seen.',
+    'visual design work in any design tool or editor. A Task can run a long session on screen, and the final ' +
+    'screen comes back so the work can be seen.',
   social_post: 'posting, replying, or reading responses on any social platform or online community.',
   general: 'anything else: research, browsing, files, or local apps.',
 };
@@ -170,8 +170,13 @@ ${renderActions(input.remainingActions)}
 <TASK_SKILLS>
 * Give every Task the skill that fits its kind of work. The skill sets how the agent plans and works on it.
 ${renderSkillGuide()}
-* Design work needs few Tasks: a creative_design Task can create a whole design, and another can refine it. Do not
-  split a design into one Task per change.
+* Pace design work by what can be looked at and judged, not by how much work is left. End a creative_design Task at
+  a state someone could open and form an opinion on: the canvas set up with the background and the logo placed, or
+  all the text set, or the whole design when it is a simple one.
+* Never make a Task out of one adjustment, such as "place the headline" or "make the title bigger". That is a step
+  inside a Task, not a Task.
+* How many Tasks a design needs is yours to judge.
+  each Task that finishes is recorded, and the next one starts from it instead of from nothing.
 </TASK_SKILLS>
 
 <TASK_BUDGET>
