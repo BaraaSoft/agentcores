@@ -43,6 +43,14 @@ Each turn becomes one **signature**: every call of that turn, in order, with its
 rewritten with sorted keys and no spacing first, so `{"x":10,"y":20}` and `{"y":20, "x":10}` are one turn and
 not two.
 
+Coordinates are rounded into cells of `COORDINATE_CELL` as well, on the 0-1000 grid the models answer on. A
+model aiming at one control does not send one point twice. In the run that prompted this, a 27B sat on one
+Canva button for 25 turns and sent `[603,537]`, `[603,545]`, `[604,545]` and `[605,544]`. Those are four
+signatures, so nothing collapsed and nothing was ever said. Rounded, they are one.
+
+Only `coordinate`, `start_coordinate` and `region` are rounded. Every other number a tool takes, such as a
+scroll amount or a repeat count, means what it says and is compared as written.
+
 Signatures go on a stack. After each push, the stack **collapses** if its last `k` entries repeat the `k`
 before them. It tries `k = 1` first, then `2`, then `3`. A collapse drops the repeat and keeps the pattern
 once.
@@ -113,7 +121,7 @@ The design accepts false positives because each one costs about forty tokens and
 
 ```mermaid
 flowchart TB
-    Start(["one turn's tool calls"]) --> Sig["signature = each call's name and<br/>canonical arguments, joined in order"]
+    Start(["one turn's tool calls"]) --> Sig["signature = each call's name and<br/>canonical arguments, joined in order<br/>(keys sorted, coordinates rounded to cells)"]
     Sig --> Push["push onto the stack"]
     Push --> Try{"do the last k entries repeat<br/>the k before them?<br/>k = 1, then 2, then 3"}
 
@@ -174,12 +182,22 @@ has no way to know a better value for them than the measurements that set them.
 | `MAX_NUDGES` | 2 | Nudges one Task may get. |
 | `NUDGE_GAP` | 4 | Turns between two nudges. |
 | `MAX_STACK` | 32 | Entries kept, to bound a Task that never loops. |
+| `COORDINATE_CELL` | 16 | How wide a cell is when a coordinate is rounded into one. |
 
 ## What it does not catch
 
 A model that clicks somewhere new and wrong every turn never repeats a signature, so this says nothing about
 it. That case belongs to the step's own finish test, `doneWhen`, and to the step budget. Loosening the test
 to catch it would mean interrupting real work, which costs more than it saves.
+
+A cell is a rounding, not an overlap test, so a model that reads one part of the screen through a run of
+zooms on different regions of it also gets through. The same run zoomed into `[480,430,680,470]`, then
+`[480,415,680,510]`, then `[475,415,750,500]`, all to read one piece of text. Those differ by far more than a
+cell, and deciding that two rectangles mean the same area needs geometry this does not do.
+
+Two points either side of a cell edge read as different, even when they are a pixel apart. That costs a
+collapse the guard could have had, which is the cheap way to be wrong: a missed loop is a quiet guard, while
+a wrong collapse is a nudge during real work.
 
 ## Using it
 

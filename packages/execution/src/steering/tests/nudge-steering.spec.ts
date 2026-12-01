@@ -133,4 +133,41 @@ describe('NudgeSteering', () => {
 
     expect(run(new NudgeSteering(), repeat(broken, 3))[2]).not.toBeNull();
   });
+
+  describe('coordinates a few pixels apart', () => {
+    const clickAt = (x: number, y: number): readonly TurnCall[] => [
+      { name: 'left_click', arguments: `{"coordinate":[${x}, ${y}]}` },
+    ];
+
+    it('reads a run of clicks on one control as one repeated turn', () => {
+      // The points a 27B sent while stuck on one Canva button, from the run that prompted the rounding.
+      const said = run(new NudgeSteering(), [clickAt(603, 537), clickAt(603, 545), clickAt(604, 545), clickAt(605, 544)]);
+
+      expect(said.slice(0, 2)).toEqual([null, null]);
+      expect(said[2]).toContain('submit_task_report');
+    });
+
+    it('still tells two real controls apart', () => {
+      // From the same run: a click 42 units above the button is a different control, and 42 spans three cells.
+      const steering = new NudgeSteering();
+      steering.observe(clickAt(607, 498));
+
+      // A repeat would collapse and report itself, so null is the only answer that means "these two differ".
+      expect(steering.observe(clickAt(607, 540))).toBeNull();
+    });
+
+    it('rounds a zoom region too', () => {
+      const zoomAt = (x0: number): readonly TurnCall[] => [{ name: 'zoom', arguments: `{"region":[${x0},200,930,700]}` }];
+
+      expect(run(new NudgeSteering(), [zoomAt(320), zoomAt(323), zoomAt(318)])[2]).not.toBeNull();
+    });
+
+    it('leaves every other number alone, so two scroll amounts never read as one', () => {
+      const scrollBy = (amount: number): readonly TurnCall[] => [
+        { name: 'scroll', arguments: `{"scroll_direction":"down","scroll_amount":${amount}}` },
+      ];
+
+      expect(run(new NudgeSteering(), [scrollBy(1), scrollBy(2), scrollBy(3), scrollBy(4)])).toEqual([null, null, null, null]);
+    });
+  });
 });

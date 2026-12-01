@@ -22,6 +22,25 @@ const MAX_STACK = 32;
 /** Joins the turns of a pattern into one key. No signature can hold it, so no two patterns can collide. */
 const PATTERN_SEPARATOR = '\u0000';
 
+/**
+ * How wide a cell is when a coordinate is rounded into one, on the 0-1000 grid the models answer on.
+ *
+ * A model aiming at one control does not send one point twice. A measured run sent [603,537], [603,545],
+ * [604,545] and [605,544] for a single button, and those four are four signatures, so nothing collapsed while
+ * the model sat on that button for 25 turns. Rounding to a cell makes them one.
+ *
+ * 16 is under 2% of the screen, which is narrower than anything worth clicking, so two real controls hardly
+ * ever share a cell. Points either side of a cell edge still read as different, which costs a collapse the
+ * guard could have had. That is the safe way to be wrong.
+ */
+const COORDINATE_CELL = 16;
+
+/**
+ * The arguments that hold screen coordinates, and so the only numbers worth rounding. Every other number a
+ * tool takes, such as a scroll amount, a repeat count, or a duration in seconds, means exactly what it says.
+ */
+const COORDINATE_KEYS: ReadonlySet<string> = new Set(['coordinate', 'start_coordinate', 'region']);
+
 const NUDGE =
   'You have now repeated the same set of actions three times. If they are still making progress, carry on. ' +
   'If the screen looks the same as it did before them, this approach is not working: try a different one, or ' +
@@ -39,9 +58,11 @@ const NUDGE =
  *
  * ## The stack
  *
- * Each turn becomes one signature: every call of that turn, in order, with its arguments. The signature goes
- * on a stack. After each push the stack collapses if its last k entries repeat the k before them, for k up to
- * {@link MAX_PATTERN}. A collapse drops the repeat and keeps the pattern once.
+ * Each turn becomes one signature: every call of that turn, in order, with its arguments. Coordinates are
+ * rounded to a {@link COORDINATE_CELL} first, because a model aiming at one control sends a slightly
+ * different point each time and the raw points never match. The signature goes on a stack. After each push
+ * the stack collapses if its last k entries repeat the k before them, for k up to {@link MAX_PATTERN}. A
+ * collapse drops the repeat and keeps the pattern once.
  *
  *     A A          -> A        (k = 1)
  *     A B A B      -> A B      (k = 2)
@@ -69,6 +90,10 @@ const NUDGE =
  *
  * It misses the opposite case: a model that clicks somewhere new and wrong every turn never repeats a
  * signature. The step budget and the step's own finish test cover that one.
+ *
+ * A cell is not an overlap test, so it also misses a model that reads one part of the screen through a run of
+ * zooms on different regions of it. Those regions differ by far more than a cell, and deciding that two
+ * rectangles mean the same area needs geometry this does not do.
  */
 export class NudgeSteering {
   private readonly stack: string[] = [];
@@ -138,25 +163,36 @@ export class NudgeSteering {
   }
 }
 
-/** One turn as one string. Arguments are rewritten so key order and spacing cannot make two equal turns differ. */
+/** One turn as one string. Arguments are rewritten so only a real difference can make two equal turns differ. */
 function signatureOf(calls: readonly TurnCall[]): string {
   return calls.map((call) => `${call.name}(${canonical(call.arguments)})`).join(';');
 }
 
 function canonical(args: string): string {
   try {
-    return JSON.stringify(sortKeys(JSON.parse(args)));
+    return JSON.stringify(normalised(JSON.parse(args)));
   } catch {
     // Arguments the model wrote as invalid JSON still identify the turn, so they are compared as written.
     return args;
   }
 }
 
-function sortKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(sortKeys);
+/** Sorts keys, so spacing and order cannot matter, and rounds coordinates, so a few pixels cannot either. */
+function normalised(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(normalised);
   if (value === null || typeof value !== 'object') return value;
   const source = value as Record<string, unknown>;
-  return Object.fromEntries(Object.keys(source).sort().map((key) => [key, sortKeys(source[key])]));
+  return Object.fromEntries(
+    Object.keys(source)
+      .sort()
+      .map((key) => [key, COORDINATE_KEYS.has(key) ? inCells(source[key]) : normalised(source[key])]),
+  );
+}
+
+/** A point or a region as the cells it falls in. Anything that is not a list of numbers is left as it is. */
+function inCells(value: unknown): unknown {
+  if (!Array.isArray(value) || !value.every((entry) => typeof entry === 'number')) return normalised(value);
+  return (value as number[]).map((entry) => Math.round(entry / COORDINATE_CELL));
 }
 
 function isEqual(left: readonly string[], right: readonly string[]): boolean {
