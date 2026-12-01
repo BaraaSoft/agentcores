@@ -26,5 +26,5 @@ ${buildSystemPrompt(input)}`;
 }
 
 /** Sent when Muse ends a turn without a tool call. */
-export const MUSE_NUDGE =
+export const MUSE_CALL_A_TOOL_NUDGE =
   'Every turn must call a tool. If the instruction is finished, or you are blocked, call submit_task_report alone now; otherwise take your next action.';

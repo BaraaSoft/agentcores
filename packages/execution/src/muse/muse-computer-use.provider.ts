@@ -12,15 +12,15 @@ import { DisplayGeometry } from '../geometry/display-geometry';
 import { redactSecrets } from '../utils/redact-secrets';
 import { ComputerTools, type ComputerToolSchema } from '../computer-use/computer-tools';
 import { MuseConversation } from './muse-conversation';
-import { buildMuseSystemPrompt, MUSE_NUDGE } from './muse-execution.prompts';
+import { buildMuseSystemPrompt, MUSE_CALL_A_TOOL_NUDGE } from './muse-execution.prompts';
 import { MUSE_TASK_REPORT_TOOL } from './muse-task-report-tool';
 import { normalizeLooseReport } from '../task-report/normalize-loose-report';
 
 type ToolUseBlock = Anthropic.Messages.ToolUseBlock;
 type ToolResultBlockParam = Anthropic.Messages.ToolResultBlockParam;
 
-/** How many times a turn without a tool call is answered with a nudge before the task ends without a report. */
-const MAX_NUDGES = 2;
+/** How many turns without a tool call are answered with a nudge before the task ends without a report. */
+const MAX_SILENT_TURNS = 2;
 /** How many of the newest screenshots stay in the conversation. */
 const KEPT_SCREENSHOTS = 15;
 
@@ -65,7 +65,7 @@ export class MuseComputerUseProvider implements ExecutionProvider {
     const secrets = task.credentials === null ? [] : [task.credentials.password];
 
     let stepsTaken = 0;
-    let nudges = 0;
+    let silentTurns = 0;
     let lastMessage: Anthropic.Messages.Message | null = null;
     let report: unknown = null;
     try {
@@ -87,9 +87,9 @@ export class MuseComputerUseProvider implements ExecutionProvider {
 
         const calls = message.content.filter((block): block is ToolUseBlock => block.type === 'tool_use');
         if (calls.length === 0) {
-          if (nudges >= MAX_NUDGES) break;
-          nudges += 1;
-          conversation.addUserText(MUSE_NUDGE);
+          if (silentTurns >= MAX_SILENT_TURNS) break;
+          silentTurns += 1;
+          conversation.addUserText(MUSE_CALL_A_TOOL_NUDGE);
           continue;
         }
         const isLastTurn = stepsTaken === task.maxSteps;

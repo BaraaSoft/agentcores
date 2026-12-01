@@ -1,3 +1,5 @@
+import type { SteeringLog } from '../../steering/steering-log';
+
 /**
  * One model turn of a task, as text: what the model said and which tools it called.
  * Screenshots are never included, and the task's secrets are redacted.
@@ -11,6 +13,11 @@ export interface ExecutionTurn {
   readonly toolCalls: readonly string[];
   /** What this turn cost in tokens. */
   readonly usage: ExecutionTurnUsage;
+  /**
+   * What the loop's steering made of this turn, when it found the model repeating itself. Absent on a turn
+   * that repeated nothing, and on a provider whose loop has no steering.
+   */
+  readonly steering?: SteeringLog;
 }
 
 /**

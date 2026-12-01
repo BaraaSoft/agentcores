@@ -8,6 +8,8 @@ import { buildSystemPrompt, buildTaskPrompt, LAST_TURN_NOTE } from '../computer-
 import type { ExecutionTurn } from '../computer-use/types/execution-turn';
 import type { Size } from '../driver/types/size';
 import { DisplayGeometry } from '../geometry/display-geometry';
+import { NudgeSteering } from '../steering/nudge-steering';
+import type { SteeringLog } from '../steering/steering-log';
 import { normalizeLooseReport } from '../task-report/normalize-loose-report';
 import { TASK_REPORT_TOOL } from '../task-report/task-report-tool';
 import { redactSecrets } from '../utils/redact-secrets';
@@ -21,10 +23,10 @@ type ToolCallMessage = OpenAI.Chat.Completions.ChatCompletionMessageToolCall;
 type FunctionCall = OpenAI.Chat.Completions.ChatCompletionMessageFunctionToolCall;
 type ToolMessage = OpenAI.Chat.Completions.ChatCompletionToolMessageParam;
 
-/** How many times a turn without a tool call is answered with a nudge before the task ends without a report. */
-const MAX_NUDGES = 2;
+/** How many turns without a tool call are answered with a nudge before the task ends without a report. */
+const MAX_SILENT_TURNS = 2;
 
-const NUDGE =
+const CALL_A_TOOL_NUDGE =
   'Every turn must call a tool. If the instruction is finished, or you are blocked, call submit_task_report alone now; otherwise take your next action.';
 const REPORT_WITH_ACTIONS =
   'Report not accepted: it was sent together with computer actions. Check their outcome with a screenshot, then call submit_task_report alone.';
@@ -81,8 +83,9 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
     const opening = await this.captureScreen(geometry);
     if (opening !== null) conversation.addScreen(opening);
 
+    const steering = new NudgeSteering();
     let stepsTaken = 0;
-    let nudges = 0;
+    let silentTurns = 0;
     let lastMessage: OpenAI.Chat.Completions.ChatCompletionMessage | null = null;
     let report: unknown = null;
     try {
@@ -101,21 +104,27 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
         if (message === undefined) throw new Error(`${this.options.dialect.name} returned no reply.`);
         stepsTaken += 1;
         lastMessage = message;
-        this.options.onTurn?.(this.turnOf(stepsTaken, message, completion.usage, secrets));
-        conversation.addModelTurn(message);
 
         const calls = (message.tool_calls ?? []).filter(isFunctionCall);
+        report = this.reportOf(calls, stepsTaken === task.maxSteps);
+        // The steering runs before the turn is reported, so the log carries what it saw on the turn that
+        // caused it, and so a turn whose actions then throw is still logged.
+        const steer = report === null && calls.length > 0 ? steering.observe(calls.map(NudgeSteering.reshapeObject)) : null;
+        this.options.onTurn?.(this.turnOf(stepsTaken, message, completion.usage, secrets, steer));
+        conversation.addModelTurn(message);
+
         if (calls.length === 0) {
-          if (nudges >= MAX_NUDGES) break;
-          nudges += 1;
-          conversation.addUserText(NUDGE);
+          if (silentTurns >= MAX_SILENT_TURNS) break;
+          silentTurns += 1;
+          conversation.addUserText(CALL_A_TOOL_NUDGE);
           continue;
         }
-        report = this.reportOf(calls, stepsTaken === task.maxSteps);
         if (report === null) {
           const { results, screens } = await this.perform(calls, desk, signal);
           const seen = screens.length > 0 ? screens : await this.currentScreen(geometry);
-          conversation.addToolResults(results, seen, stepsTaken === task.maxSteps - 1 ? LAST_TURN_NOTE : undefined);
+          // The last-turn note asks for a report outright, so it outranks a nudge that only suggests one.
+          const note = stepsTaken === task.maxSteps - 1 ? LAST_TURN_NOTE : (steer?.nudge ?? undefined);
+          conversation.addToolResults(results, seen, note);
         }
       }
     } catch (error) {
@@ -292,6 +301,7 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
     message: OpenAI.Chat.Completions.ChatCompletionMessage,
     usage: OpenAI.Completions.CompletionUsage | undefined,
     secrets: readonly string[],
+    steering: SteeringLog | null,
   ): ExecutionTurn {
     const toolCalls = (message.tool_calls ?? [])
       .filter(isFunctionCall)
@@ -300,6 +310,7 @@ ${buildSystemPrompt({ date: new Date(), maxSteps: task.maxSteps })}`;
       turn,
       text: redactSecrets(message.content ?? '', secrets),
       toolCalls,
+      ...(steering === null ? {} : { steering }),
       usage: {
         inputTokens: usage?.prompt_tokens ?? 0,
         outputTokens: usage?.completion_tokens ?? 0,

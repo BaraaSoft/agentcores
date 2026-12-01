@@ -8,6 +8,9 @@ export { ComputerUseProvider } from './computer-use/computer-use.provider';
 export type { ComputerUseComponents } from './computer-use/computer-use-components';
 export type { ComputerUseOptions } from './computer-use/computer-use-options';
 export type { ExecutionTurn, ExecutionTurnUsage } from './computer-use/types/execution-turn';
+export { NudgeSteering } from './steering/nudge-steering';
+export type { SteeringLog } from './steering/steering-log';
+export type { TurnCall } from './steering/turn-call';
 
 export type { ActionGuard } from './actions/action-guard';
 export { PermissiveActionGuard } from './actions/permissive-action-guard';

@@ -234,6 +234,25 @@ describe('LocalComputerUseProvider', () => {
     expect(result).toMatchObject({ status: 'done', stepsTaken: 2 });
   });
 
+  it('tells the model it is repeating itself, without refusing the action', async () => {
+    const requests: Request[] = [];
+    const stuck = () => turn(null, call('left_click', { coordinate: [500, 500] }));
+    const desktop = new FakeDesktopDriver();
+    await createProvider(desktop, [stuck(), stuck(), stuck(), reportTurn()], requests).runTask(task);
+
+    expect(requests[3].messages.at(-1)).toEqual({ role: 'user', content: expect.stringContaining('repeated the same set of actions') });
+    // The third click still ran: the nudge is advice, not a block.
+    expect(desktop.calls.filter((entry) => entry.startsWith('click'))).toHaveLength(3);
+  });
+
+  it('says nothing when the model retries a turn once, since a retry is not a loop', async () => {
+    const requests: Request[] = [];
+    const stuck = () => turn(null, call('left_click', { coordinate: [500, 500] }));
+    await createProvider(new FakeDesktopDriver(), [stuck(), stuck(), reportTurn()], requests).runTask(task);
+
+    expect(requests[2].messages.at(-1)).not.toMatchObject({ role: 'user', content: expect.stringContaining('repeated') });
+  });
+
   it('reports the token counts of each turn', async () => {
     const turns: { turn: number; usage: unknown }[] = [];
     const provider = new LocalComputerUseProvider(
@@ -250,6 +269,29 @@ describe('LocalComputerUseProvider', () => {
 
     expect(turns).toEqual([
       { turn: 1, usage: { inputTokens: 9_000, outputTokens: 120, cacheReadTokens: 0, cacheWriteTokens: 0, clearedTokens: 0 } },
+    ]);
+  });
+
+  it('reports what the steering saw, so a loop shows up in the log before it is answered', async () => {
+    const steering: (unknown | undefined)[] = [];
+    const stuck = () => turn(null, call('left_click', { coordinate: [500, 500] }));
+    const provider = new LocalComputerUseProvider(
+      {
+        client: fakeClient([stuck(), stuck(), stuck(), reportTurn()], []),
+        desktop: new FakeDesktopDriver(),
+        guard: new PermissiveActionGuard(),
+        reportParser: new TaskReportParser(),
+      },
+      { ...options, onTurn: (executionTurn) => steering.push(executionTurn.steering) },
+    );
+
+    await provider.runTask(task);
+
+    expect(steering).toEqual([
+      undefined,
+      { patternTurns: 1, runs: 2, nudge: null },
+      { patternTurns: 1, runs: 3, nudge: expect.any(String) },
+      undefined,
     ]);
   });
 });

@@ -1,5 +1,5 @@
 import type { ExecutionProvider } from '@agentcores/agent-core';
-import { createExecutionProvider, type ExecutionTurn } from '@agentcores/execution';
+import { createExecutionProvider, type ExecutionTurn, type SteeringLog } from '@agentcores/execution';
 import { Logger, Module } from '@nestjs/common';
 import { ConfigModule, type ConfigType } from '@nestjs/config';
 import { IdentityModule } from '../../../identity/identity.module';
@@ -41,6 +41,15 @@ const describeTurn = ({ toolCalls, text }: ExecutionTurn): string =>
     : toolCalls.map((call) => shorten(call, 110)).join(' | ');
 
 /**
+ * What the steering made of this turn, when it found the model repeating itself. It logs every repeat and not
+ * only the ones it answers, so a run shows how near the model came to looping even when it got out by itself.
+ */
+const describeSteering = ({ patternTurns, runs, nudge }: SteeringLog): string => {
+  const pattern = patternTurns === 1 ? 'the same turn' : `the same ${patternTurns} turns`;
+  return `repeated ${pattern}, run ${runs}${nudge === null ? '' : ', nudged'}`;
+};
+
+/**
  * Task level of governance: the worker that loops Task reasoning against the execution layer.
  * This is the only module that knows about `@agentcores/execution`. It is its own module, not part of
  * `GovernanceModule`, because it needs `ReportingModule`, which itself imports `GovernanceModule`.
@@ -64,9 +73,11 @@ const describeTurn = ({ toolCalls, text }: ExecutionTurn): string =>
         return createExecutionProvider({
           ...config,
           onTurn: (executionTurn) => {
-            const { turn, toolCalls, usage } = executionTurn;
+            const { turn, toolCalls, usage, steering } = executionTurn;
             paceMeter.recordTurn(toolCalls);
             executionLogger.debug(`Turn ${turn}: ${describeTurn(executionTurn)} [${describeUsage(usage)}]`);
+            // Its own line, and at warn, because a loop is the one thing a run cannot recover from by itself.
+            if (steering !== undefined) executionLogger.warn(`Turn ${turn}: ${describeSteering(steering)}`);
           },
         });
       },
