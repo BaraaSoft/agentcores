@@ -12,3 +12,9 @@ export const TASK_CONTEXT_RECORD_LIMIT = 8;
 
 /** How far back gates are counted when telling Task reasoning how hard an account has been challenged. */
 export const CHALLENGE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How often a running step asks whether the owner has paused the run. One screen turn takes seconds, and the
+ * step stops at the next turn either way, so asking more often only adds queries.
+ */
+export const PAUSE_POLL_MS = 5_000;

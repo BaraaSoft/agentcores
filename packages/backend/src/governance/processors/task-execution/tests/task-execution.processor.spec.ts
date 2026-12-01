@@ -280,6 +280,27 @@ describe('TaskExecutionProcessor', () => {
     expect(t.jobQueue.add).toHaveBeenCalledWith('job-1', { workflowId: WORKFLOW_ID, jobId: 'job-1' }, { jobId: 'job-1' });
   });
 
+  it('stops the step that is already on screen when the owner pauses, without planning another one', async () => {
+    const t = setup();
+    t.reasoning.planNextStep.mockResolvedValue(step());
+    // The pause lands while the step runs, so only the watcher inside the step can hear it.
+    t.tasks.isTaskPaused.mockResolvedValueOnce(false).mockResolvedValue(true);
+    t.execution.runTask.mockImplementationOnce(async (_task, signal) => {
+      await new Promise<void>((resolve) => signal?.addEventListener('abort', () => resolve()));
+      return result({ status: 'failed', summary: 'Cancelled before the instruction finished.' });
+    });
+
+    const outcome = await t.run();
+
+    expect(outcome?.status).toBe('failed');
+    // One plan for the step that ran, and none after it: the pause ends the Task without another Claude call.
+    expect(t.reasoning.planNextStep).toHaveBeenCalledTimes(1);
+    expect(t.tasks.markTaskFailed).toHaveBeenCalledWith({
+      taskId: TASK_ID,
+      reason: 'Paused by the owner after 1 step. The last step: Cancelled before the instruction finished.',
+    });
+  });
+
   it('keeps the location of the latest finished step that reported one, not a later check elsewhere', async () => {
     const t = setup();
     t.reasoning.planNextStep
@@ -356,6 +377,7 @@ describe('TaskExecutionProcessor', () => {
 
     expect(t.execution.runTask).toHaveBeenCalledWith(
       expect.objectContaining({ maxSteps: TASK_SKILLS.creative_design.maxExecutionSteps, returnsScreenshot: true }),
+      expect.anything(),
     );
     expect(t.screenshots.saveTaskScreenshot).toHaveBeenCalledWith({ jobId: 'job-1', taskId: TASK_ID, screenshot });
     expect(t.reasoning.planNextStep).toHaveBeenLastCalledWith(expect.objectContaining({ skillType: 'creative_design' }));
@@ -372,7 +394,10 @@ describe('TaskExecutionProcessor', () => {
     await t.run();
 
     expect(t.identity.getCredentials).toHaveBeenCalledWith({ workflowId: WORKFLOW_ID, platform: 'reddit.com' });
-    expect(t.execution.runTask).toHaveBeenCalledWith(expect.objectContaining({ taskId: TASK_ID, credentials: CREDENTIALS }));
+    expect(t.execution.runTask).toHaveBeenCalledWith(
+      expect.objectContaining({ taskId: TASK_ID, credentials: CREDENTIALS }),
+      expect.anything(),
+    );
     expect(JSON.stringify(t.reasoning.planNextStep.mock.calls)).not.toContain(CREDENTIALS.password);
   });
 
@@ -387,6 +412,7 @@ describe('TaskExecutionProcessor', () => {
 
     expect(t.execution.runTask).toHaveBeenCalledWith(
       expect.objectContaining({ doneWhen: 'The reply is published and visible under the thread' }),
+      expect.anything(),
     );
   });
 
@@ -460,7 +486,10 @@ describe('TaskExecutionProcessor', () => {
 
     const outcome = await t.run();
 
-    expect(t.execution.runTask).toHaveBeenLastCalledWith(expect.objectContaining({ instruction: workaround.instruction }));
+    expect(t.execution.runTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({ instruction: workaround.instruction }),
+      expect.anything(),
+    );
     expect(outcome).toEqual(expect.objectContaining({ status: 'complete', summary: 'Reply posted via old.reddit.com.' }));
   });
 

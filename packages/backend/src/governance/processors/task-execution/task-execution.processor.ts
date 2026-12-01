@@ -23,10 +23,12 @@ import { MetricsService } from '../../services/metrics.service';
 import { TaskService } from '../../services/task.service';
 import { toTaskOutcome } from '../to-task-outcome';
 import { ExecutionPaceMeter } from './execution-pace-meter';
+import { PauseWatcher } from './pause-watcher';
 import {
   CHALLENGE_WINDOW_MS,
   EARLIER_TASKS_IN_EXECUTION_CONTEXT,
   MAX_TASK_ITERATIONS,
+  PAUSE_POLL_MS,
   TASK_CONTEXT_RECORD_LIMIT,
 } from './task-execution.constants';
 import { EXECUTION_PROVIDER } from './task-execution.tokens';
@@ -143,7 +145,8 @@ export class TaskExecutionProcessor extends LoggedWorkerHost {
    * The plan → execute loop. Ends on the first of: reasoning says done, a step needs the owner,
    * a blocker decision stops the Task, a sealed instruction, `MAX_TASK_ITERATIONS` steps, or the owner
    * pausing the run. A paused Task ends `failed` with what it already did, so Job review on resume
-   * plans from there and never repeats a half-done step blindly; the machine is free after the current step.
+   * plans from there and never repeats a half-done step blindly. A pause stops the step that is on screen
+   * too, not only the ones not started yet, so the machine is free within a screen turn.
    */
   private async runSteps(run: TaskRun): Promise<StepsEnd> {
     const history: StepRecord[] = [];
@@ -179,8 +182,10 @@ export class TaskExecutionProcessor extends LoggedWorkerHost {
       }
       if (await this.tasks.isTaskPaused(run.task.id)) return end('failed', pausedSummary(history));
 
-      const result = await this.executeStep(run, step);
+      const { result, wasPaused } = await this.executeStep(run, step);
       history.push({ instruction: step.instruction, platform: step.platform, result });
+      // The part-finished step is in the history, so Job review on resume plans from where the screen is.
+      if (wasPaused) return end('failed', pausedSummary(history));
       if (result.status !== 'blocked') {
         step = await this.taskReasoning.planNextStep(input());
         continue;
@@ -212,37 +217,48 @@ export class TaskExecutionProcessor extends LoggedWorkerHost {
    * Sends one step to the execution layer, with the login for `step.platform` when the Workflow has one,
    * and the step limit of the Task's skill. A skill that returns screenshots gets the final screen saved
    * as the Task's latest; the screenshot itself never goes back into Task reasoning's history.
+   *
+   * A `PauseWatcher` runs for as long as the step does, so an owner who pauses the run stops the Mac at the
+   * next screen turn. Without it a 150-turn step would keep going until it finished.
    */
-  private async executeStep(run: TaskRun, step: PlannedStep): Promise<ExecutionResult> {
+  private async executeStep(run: TaskRun, step: PlannedStep): Promise<{ result: ExecutionResult; wasPaused: boolean }> {
     const skill = TASK_SKILLS[run.task.skillType];
     const credentials =
       step.platform === null ? null : await this.identity.getCredentials({ workflowId: run.workflowId, platform: step.platform });
     const startedAt = Date.now();
     this.paceMeter.start();
-    const { finalScreenshot, ...result } = await this.executionProvider.runTask({
-      taskId: run.task.id,
-      instruction: step.instruction,
-      doneWhen: step.doneWhen,
-      scope: { taskAction: run.task.action, laterTasks: run.laterTasks },
-      context: this.executionContext(run),
-      maxSteps: skill.maxExecutionSteps,
-      credentials,
-      returnsScreenshot: skill.returnsScreenshot,
-    });
+    const watcher = new PauseWatcher(() => this.tasks.isTaskPaused(run.task.id), PAUSE_POLL_MS);
+    watcher.start();
+    const { finalScreenshot, ...result } = await this.executionProvider
+      .runTask(
+        {
+          taskId: run.task.id,
+          instruction: step.instruction,
+          doneWhen: step.doneWhen,
+          scope: { taskAction: run.task.action, laterTasks: run.laterTasks },
+          context: this.executionContext(run),
+          maxSteps: skill.maxExecutionSteps,
+          credentials,
+          returnsScreenshot: skill.returnsScreenshot,
+        },
+        watcher.signal,
+      )
+      .finally(() => watcher.stop());
     // One line per execution step, to measure pace. A turn is one model call on screen: it looks at the latest
     // screenshot and sends one or more actions. More actions per turn means the agent groups its actions.
     // The seconds are wall time for the whole step, model calls and screen actions together.
     const seconds = Math.round((Date.now() - startedAt) / MS_PER_SECOND);
     const actions = this.paceMeter.actionsTaken;
     const perTurn = result.stepsTaken === 0 ? 0 : actions / result.stepsTaken;
+    const stopped = watcher.hasStopped ? ', stopped by the owner' : '';
     this.logger.log(
       `Task ${run.task.id} [${run.task.skillType}] step ${result.status}: ${result.stepsTaken} turns, ${actions} actions ` +
-        `(${perTurn.toFixed(1)} per turn) in ${seconds}s`,
+        `(${perTurn.toFixed(1)} per turn) in ${seconds}s${stopped}`,
     );
     if (finalScreenshot !== undefined) {
       await this.screenshots.saveTaskScreenshot({ jobId: run.task.jobId, taskId: run.task.id, screenshot: finalScreenshot });
     }
-    return result;
+    return { result, wasPaused: watcher.hasStopped };
   }
 
   /** The owner context, then what the Job's latest earlier Tasks did and where, so the agent can build on them. */
