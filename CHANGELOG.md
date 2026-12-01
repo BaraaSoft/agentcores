@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.7](https://github.com/BaraaSoft/agentcores/compare/v0.1.6...v0.1.7) (2026-11-30)
+
+
+### Performance
+
+* add EXECUTION_CONTEXT_SIZE for local model context management ([a41aa2c](https://github.com/BaraaSoft/agentcores/commit/a41aa2c54d47126f16001f6f5cbc8e11f2998b01))
+* adjust token limits and improve screenshot handling in local model execution ([f83a7e2](https://github.com/BaraaSoft/agentcores/commit/f83a7e2255a1cb721258a515588f6f33f4732be6))
+* centralize local model constants for improved configuration management ([f275af1](https://github.com/BaraaSoft/agentcores/commit/f275af1041b5611b2fbf1cc46565f7037ea1723a))
+* increase MAX_TASK_ITERATIONS for improved task execution ([913aa52](https://github.com/BaraaSoft/agentcores/commit/913aa5228a3643f5a0614b2a4ea7f1e337b28022))
+* introduce 'doneWhen' property for execution tasks ([4259852](https://github.com/BaraaSoft/agentcores/commit/42598522a191838a4ea662e3efa003d08251a5ca))
+
 ## [0.1.6](https://github.com/BaraaSoft/agentcores/compare/v0.1.5...v0.1.6) (2026-11-29)
 
 
