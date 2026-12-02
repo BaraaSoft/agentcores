@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { localFilesApi } from '../api/local-files-api';
 import { workflowsApi } from '../api/workflows-api';
 import type { WorkflowProgress } from '../api/types/workflow-progress';
 import type { WorkflowSummary } from '../api/types/workflow-summary';
@@ -16,6 +17,8 @@ interface MonitorState {
   /** Starts polling the backend, and returns the function that stops it. */
   readonly startPolling: () => () => void;
   readonly selectWorkflow: (workflowId: string) => void;
+  /** Reveals a local file in the machine's file manager. Failures are ignored so a click never breaks the board. */
+  readonly revealLocation: (path: string) => void;
 }
 
 /** Holds the monitor data and keeps it fresh. Only this store calls the Workflow API. */
@@ -57,6 +60,9 @@ export const useMonitorStore = create<MonitorState>((set, get) => {
     selectWorkflow: (workflowId) => {
       set({ selectedWorkflowId: workflowId, progress: null });
       void refresh();
+    },
+    revealLocation: (path) => {
+      void localFilesApi.reveal(path).catch(() => undefined);
     },
   };
 });

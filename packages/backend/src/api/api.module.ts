@@ -7,6 +7,8 @@ import { EscalationsController } from './escalations/escalations.controller';
 import { EscalationsApiService } from './escalations/escalations-api.service';
 import { JobsController } from './jobs/jobs.controller';
 import { JobsApiService } from './jobs/jobs-api.service';
+import { LocalFilesController } from './local-files/local-files.controller';
+import { LocalFilesApiService } from './local-files/local-files-api.service';
 import { StrategiesController } from './strategies/strategies.controller';
 import { StrategiesApiService } from './strategies/strategies-api.service';
 import { WorkflowEscalationsController } from './workflows/escalations/workflow-escalations.controller';
@@ -34,6 +36,7 @@ import { WorkflowsApiService } from './workflows/workflows-api.service';
     WorkflowEscalationsController,
     EscalationsController,
     JobsController,
+    LocalFilesController,
   ],
   providers: [
     StrategiesApiService,
@@ -43,6 +46,7 @@ import { WorkflowsApiService } from './workflows/workflows-api.service';
     WorkflowEscalationsApiService,
     EscalationsApiService,
     JobsApiService,
+    LocalFilesApiService,
   ],
 })
 export class ApiModule {}

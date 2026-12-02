@@ -1,12 +1,14 @@
 import { useTheme } from '@emotion/react';
 import styled from '@emotion/styled';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ExternalLink, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { glassSurface } from '../../../theme/glass-surface';
 import { StatusBadge } from '../../status-badge/status-badge';
+import type { InspectorLocation as Location } from '../types/inspector-location';
 import type { InspectorSection } from '../types/inspector-section';
 import type { StatusTone } from '../../types/status-tone';
 import { InspectorImage } from './inspector-image';
+import { InspectorLocation } from './inspector-location';
 
 /** What the inspector shows for the selected card. Null closes it. */
 export interface NodeInspectorProps {
@@ -18,9 +20,11 @@ export interface NodeInspectorProps {
     readonly tone: StatusTone;
     readonly score?: string;
     readonly sections: readonly InspectorSection[];
-    readonly link?: string;
+    readonly location?: Location;
   } | null;
   readonly onClose: () => void;
+  /** Reveals a local file in the machine's file manager. */
+  readonly onRevealLocation: (path: string) => void;
 }
 
 const Panel = styled(motion.aside)`
@@ -124,21 +128,8 @@ const Text = styled.p`
   overflow-wrap: anywhere;
 `;
 
-const Link = styled.a`
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: ${({ theme }) => theme.color.accentText};
-  font-size: ${({ theme }) => theme.font.size.sm};
-  text-decoration: none;
-  overflow-wrap: anywhere;
-  &:hover {
-    text-decoration: underline;
-  }
-`;
-
 /** A glass side panel with the full details of the selected card. */
-export function NodeInspector({ node, onClose }: NodeInspectorProps) {
+export function NodeInspector({ node, onClose, onRevealLocation }: NodeInspectorProps) {
   const theme = useTheme();
   return (
     <AnimatePresence>
@@ -185,17 +176,10 @@ export function NodeInspector({ node, onClose }: NodeInspectorProps) {
                 </Section>
               ),
             )}
-            {node.link !== undefined && (
+            {node.location !== undefined && (
               <Section>
                 <Heading>Where</Heading>
-                {/^https?:\/\//.test(node.link) ? (
-                  <Link href={node.link} target="_blank" rel="noreferrer">
-                    {node.link}
-                    <ExternalLink size={12} />
-                  </Link>
-                ) : (
-                  <Text>{node.link}</Text>
-                )}
+                <InspectorLocation location={node.location} onReveal={onRevealLocation} />
               </Section>
             )}
           </Body>

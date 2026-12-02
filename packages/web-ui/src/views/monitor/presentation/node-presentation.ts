@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import type { InspectorLocation } from '../../../components/monitoring-components/types/inspector-location';
 import type { InspectorSection } from '../../../components/monitoring-components/types/inspector-section';
 import type { StatusTone } from '../../../components/types/status-tone';
 
@@ -13,5 +14,5 @@ export interface NodePresentation {
   readonly progress?: { readonly done: number; readonly total: number };
   readonly kindLabel: string;
   readonly sections: readonly InspectorSection[];
-  readonly link?: string;
+  readonly location?: InspectorLocation;
 }

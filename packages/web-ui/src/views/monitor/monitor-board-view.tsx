@@ -24,6 +24,7 @@ const Frame = styled.div`
 /** The live board of the agent's work: it polls the store, lays the work out, and shows the details of a selected card. */
 export function MonitorBoardView() {
   const startPolling = useMonitorStore((state) => state.startPolling);
+  const revealLocation = useMonitorStore((state) => state.revealLocation);
   const connection = useMonitorStore((state) => state.connection);
   const progress = useMonitorStore((state) => state.progress);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -106,10 +107,11 @@ export function MonitorBoardView() {
                 tone: selected.tone,
                 ...(selected.score === undefined ? {} : { score: selected.score }),
                 sections: selected.sections,
-                ...(selected.link === undefined ? {} : { link: selected.link }),
+                ...(selected.location === undefined ? {} : { location: selected.location }),
               }
         }
         onClose={() => setSelectedId(null)}
+        onRevealLocation={revealLocation}
       />
     </Frame>
   );

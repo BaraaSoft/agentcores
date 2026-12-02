@@ -1,8 +1,9 @@
 import { MousePointerClick, Palette, Send, type LucideIcon } from 'lucide-react';
 import type { TaskProgress } from '../../../api/types/task-progress';
 import type { StatusTone } from '../../../components/types/status-tone';
-import type { NodePresentation } from './node-presentation';
+import { presentLocation } from '../../util/present-location';
 import { shortTitle } from '../../util/short-title';
+import type { NodePresentation } from './node-presentation';
 
 const SKILLS: Record<TaskProgress['skillType'], { readonly icon: LucideIcon; readonly label: string }> = {
   general: { icon: MousePointerClick, label: 'machine use' },
@@ -45,6 +46,6 @@ export function presentTask(task: TaskProgress): NodePresentation {
     badge: status.badge,
     kindLabel: `Task · step ${task.sequence}`,
     sections,
-    ...(task.locationPath === null ? {} : { link: task.locationPath }),
+    ...(task.locationPath === null ? {} : { location: presentLocation(task.locationPath) }),
   };
 }

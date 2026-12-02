@@ -25,7 +25,9 @@ const Thumbnail = styled.button`
   & > img {
     display: block;
     width: 100%;
-    height: auto;
+    max-height: 220px;
+    object-fit: contain;
+    background: ${({ theme }) => theme.color.canvas};
   }
   &:hover > span,
   &:focus-visible > span {
@@ -95,6 +97,7 @@ const CloseFull = styled.button`
 export function InspectorImage({ src, alt, frame }: InspectorImageProps) {
   const theme = useTheme();
   const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return undefined;
@@ -110,8 +113,18 @@ export function InspectorImage({ src, alt, frame }: InspectorImageProps) {
   return (
     <>
       {frame(
-        <Thumbnail type="button" aria-label={`Open ${alt} full screen`} onClick={() => setOpen(true)}>
-          <img src={src} alt={alt} onError={() => setFailed(true)} />
+        <Thumbnail
+          type="button"
+          aria-label={`Open ${alt} full screen`}
+          onClick={() => setOpen(true)}
+          style={{ visibility: ready ? 'visible' : 'hidden', height: ready ? undefined : 0 }}
+        >
+          <img
+            src={src}
+            alt={alt}
+            onLoad={() => setReady(true)}
+            onError={() => setFailed(true)}
+          />
           <ExpandHint>
             <Maximize2 size={14} />
           </ExpandHint>
