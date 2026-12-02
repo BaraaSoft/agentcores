@@ -10,8 +10,8 @@ import { NodeCard } from '../../components/monitoring-components/node-card/node-
 import { NodeInspector } from '../../components/monitoring-components/node-inspector/node-inspector';
 import { StatStrip } from '../../components/monitoring-components/stat-strip/stat-strip';
 import { useMonitorStore } from '../../state/monitor-store';
-import { boardStats } from './model/board-stats';
-import { buildBoard } from './model/build-board';
+import { boardStats } from './presentation/board-stats';
+import { buildBoard } from './presentation/build-board';
 
 const Frame = styled.div`
   position: relative;

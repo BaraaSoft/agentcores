@@ -20,11 +20,11 @@ import { useMonitorStore } from '../../state/monitor-store';
 import { useStrategyLaunchStore } from '../../state/strategy-launch-store';
 import { useWorkHubStore } from '../../state/workhub-store';
 import { workflowToPause } from '../util/workflow-to-pause';
-import { launchProgress, presentLaunchSteps } from './model/present-launch-steps';
-import { DRAFT_LIMITS, EMPTY_STRATEGY_DRAFT, type StrategyDraft } from './model/strategy-draft';
-import { toLaunchInput } from './model/to-launch-input';
-import { validateDraft, type DraftErrors } from './model/validate-draft';
-import { WORK_TYPE_OPTIONS } from './model/work-type-options';
+import { launchProgress, presentLaunchSteps } from './presentation/present-launch-steps';
+import { DRAFT_LIMITS, EMPTY_STRATEGY_DRAFT, type StrategyDraft } from './presentation/strategy-draft';
+import { toLaunchInput } from './presentation/to-launch-input';
+import { validateDraft, type DraftErrors } from './presentation/validate-draft';
+import { WORK_TYPE_OPTIONS } from './presentation/work-type-options';
 
 /** How long the finished launch stays on screen before the page moves to Monitor. */
 const MONITOR_DELAY_MS = 1_800;

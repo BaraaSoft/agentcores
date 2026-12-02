@@ -14,8 +14,8 @@ import { StrategyOptionList } from '../../components/workhub-components/strategy
 import { ROUTE_PATHS } from '../../routes/route-paths';
 import { useWorkHubStore } from '../../state/workhub-store';
 import { DEFAULT_MACHINE, DEFAULT_RESOURCES } from '../util/run-defaults';
-import { presentRunSteps } from './model/present-run-steps';
-import { presentStrategyOptions } from './model/present-strategy-options';
+import { presentRunSteps } from './presentation/present-run-steps';
+import { presentStrategyOptions } from './presentation/present-strategy-options';
 import { workflowToPause } from '../util/workflow-to-pause';
 
 /** What the run panel asks its page to do. */
