@@ -1,4 +1,5 @@
 import type { StrategyWorkType } from '../../../api/types/strategy-work-type';
+import { DEFAULT_MACHINE, DEFAULT_RESOURCES } from '../../util/run-defaults';
 
 /** The form as the owner fills it in. Numbers stay numbers; text fields keep what was typed. */
 export interface StrategyDraft {
@@ -24,10 +25,7 @@ export const DRAFT_LIMITS = {
   concurrentJobs: { min: 1, max: 10 },
 } as const;
 
-/** The one machine the co-worker works on. Every Strategy and Workflow runs here for now. */
-export const DEFAULT_MACHINE = 'Macbook';
-
-/** A new form: one-off work with three iterations, one Job at a time, and a $50 ceiling. */
+/** A new form: one-off work with three iterations, on the default machine and the default resources. */
 export const EMPTY_STRATEGY_DRAFT: StrategyDraft = {
   name: '',
   objective: '',
@@ -36,6 +34,6 @@ export const EMPTY_STRATEGY_DRAFT: StrategyDraft = {
   versionCount: 3,
   owner: 'Admin',
   machineId: DEFAULT_MACHINE,
-  maxConcurrentJobs: 1,
-  budgetLimit: '50',
+  maxConcurrentJobs: DEFAULT_RESOURCES.maxConcurrentJobs,
+  budgetLimit: String(DEFAULT_RESOURCES.budgetLimit),
 };

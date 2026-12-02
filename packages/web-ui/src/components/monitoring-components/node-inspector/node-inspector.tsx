@@ -3,9 +3,9 @@ import styled from '@emotion/styled';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ExternalLink, X } from 'lucide-react';
 import { glassSurface } from '../../../theme/glass-surface';
-import { StatusBadge } from '../status-badge/status-badge';
+import { StatusBadge } from '../../status-badge/status-badge';
 import type { InspectorSection } from '../types/inspector-section';
-import type { StatusTone } from '../types/status-tone';
+import type { StatusTone } from '../../types/status-tone';
 import { InspectorImage } from './inspector-image';
 
 /** What the inspector shows for the selected card. Null closes it. */

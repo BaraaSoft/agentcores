@@ -1,9 +1,9 @@
 import type { JobProgress } from '../../../api/types/job-progress';
 import type { UnitOfWorkProgress } from '../../../api/types/unit-of-work-progress';
 import type { WorkflowProgress } from '../../../api/types/workflow-progress';
-import type { StatusTone } from '../../../components/monitoring-components/types/status-tone';
+import type { StatusTone } from '../../../components/types/status-tone';
 import type { Board } from './board';
-import { elbowPath } from './elbow-path';
+import { elbowPath } from '../../util/elbow-path';
 import type { NodePresentation } from './node-presentation';
 import { presentJob } from './present-job';
 import { presentStrategy } from './present-strategy';

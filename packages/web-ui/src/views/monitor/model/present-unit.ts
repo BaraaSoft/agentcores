@@ -1,7 +1,8 @@
 import { Layers } from 'lucide-react';
 import type { UnitOfWorkProgress } from '../../../api/types/unit-of-work-progress';
-import type { StatusTone } from '../../../components/monitoring-components/types/status-tone';
+import type { StatusTone } from '../../../components/types/status-tone';
 import type { NodePresentation } from './node-presentation';
+import { shortTitle } from '../../util/short-title';
 
 /** The mean score of the Unit's marked Jobs, such as "Score 7.5", or undefined when none is marked. */
 function meanScore(unit: UnitOfWorkProgress): string | undefined {
@@ -36,9 +37,10 @@ export function presentUnit(unit: UnitOfWorkProgress, hasLiveWork: boolean): Nod
   };
   const status = unit.state === 'paused' && unit.status !== 'complete' ? pausedUnitStatus(unit, hasLiveWork) : statuses[unit.status];
   const score = meanScore(unit);
+  const plan = unit.title || unit.name;
   return {
     icon: Layers,
-    title: unit.title || unit.name,
+    title: shortTitle(plan),
     meta: `${unit.name.toLowerCase()} · ${closed}/${unit.jobs.length} jobs`,
     tone: status.tone,
     badge: status.badge,
@@ -46,7 +48,7 @@ export function presentUnit(unit: UnitOfWorkProgress, hasLiveWork: boolean): Nod
     progress: { done: closed, total: unit.jobs.length },
     kindLabel: `Unit of work · ${unit.name}`,
     sections: [
-      { heading: 'Plan', body: unit.title || unit.name },
+      { heading: 'Plan', body: plan },
       ...(unit.rationale === '' ? [] : [{ heading: 'Why this plan', body: unit.rationale }]),
     ],
   };

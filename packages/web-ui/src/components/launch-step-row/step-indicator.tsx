@@ -2,7 +2,7 @@ import { useTheme } from '@emotion/react';
 import styled from '@emotion/styled';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, X } from 'lucide-react';
-import type { LaunchStepStatus } from './launch-step-status';
+import type { LaunchStepStatus } from '../types/launch-step-status';
 
 /** The round marker of one launch step. */
 export interface StepIndicatorProps {

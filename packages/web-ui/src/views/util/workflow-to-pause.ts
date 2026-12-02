@@ -1,5 +1,5 @@
-import type { Strategy } from '../../../api/types/strategy';
-import type { WorkflowSummary } from '../../../api/types/workflow-summary';
+import type { Strategy } from '../../api/types/strategy';
+import type { WorkflowSummary } from '../../api/types/workflow-summary';
 
 /** The running Workflow that a start on the machine would pause, with its Strategy's name. */
 export interface WorkflowToPause {

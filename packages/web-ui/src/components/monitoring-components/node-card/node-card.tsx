@@ -2,9 +2,9 @@ import { useTheme } from '@emotion/react';
 import styled from '@emotion/styled';
 import { motion } from 'framer-motion';
 import type { LucideIcon } from 'lucide-react';
-import { StatusBadge } from '../status-badge/status-badge';
-import type { StatusTone } from '../types/status-tone';
-import { tonePalette } from '../types/tone-palette';
+import { StatusBadge } from '../../status-badge/status-badge';
+import type { StatusTone } from '../../types/status-tone';
+import { tonePalette } from '../../types/tone-palette';
 import { CardProgress } from './card-progress';
 import { LiveSheen } from './live-sheen';
 

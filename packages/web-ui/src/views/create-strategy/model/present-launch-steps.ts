@@ -1,4 +1,4 @@
-import type { LaunchPanelStep } from '../../../components/strategy-components/launch-panel/launch-panel';
+import type { LaunchStep } from '../../../components/types/launch-step';
 import { LAUNCH_STEP_IDS, type LaunchStepId } from '../../../state/types/launch-step-id';
 import type { LaunchStepState } from '../../../state/types/launch-step-state';
 
@@ -28,7 +28,7 @@ const STEP_COPY: Record<LaunchStepId, { label: string; waiting: string; running:
 };
 
 /** The launch steps as the panel shows them. */
-export function presentLaunchSteps(steps: Record<LaunchStepId, LaunchStepState>): LaunchPanelStep[] {
+export function presentLaunchSteps(steps: Record<LaunchStepId, LaunchStepState>): LaunchStep[] {
   return LAUNCH_STEP_IDS.map((id) => ({
     id,
     label: STEP_COPY[id].label,

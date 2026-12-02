@@ -13,10 +13,10 @@ import { RunSteps } from '../../components/workhub-components/run-steps/run-step
 import { StrategyOptionList } from '../../components/workhub-components/strategy-option-list/strategy-option-list';
 import { ROUTE_PATHS } from '../../routes/route-paths';
 import { useWorkHubStore } from '../../state/workhub-store';
-import { DEFAULT_MACHINE, EMPTY_STRATEGY_DRAFT } from '../create-strategy/model/strategy-draft';
+import { DEFAULT_MACHINE, DEFAULT_RESOURCES } from '../util/run-defaults';
 import { presentRunSteps } from './model/present-run-steps';
 import { presentStrategyOptions } from './model/present-strategy-options';
-import { workflowToPause } from './model/workflow-to-pause';
+import { workflowToPause } from '../util/workflow-to-pause';
 
 /** What the run panel asks its page to do. */
 export interface RunStrategyViewProps {
@@ -28,7 +28,7 @@ export interface RunStrategyViewProps {
 const FRESH_RUN_EXPLAINER =
   'A fresh run is a new workflow for this strategy. It starts at iteration 1 and learns from the earlier runs, which stay in the list.';
 
-const RESOURCES = { maxConcurrentJobs: EMPTY_STRATEGY_DRAFT.maxConcurrentJobs, budgetLimit: Number(EMPTY_STRATEGY_DRAFT.budgetLimit) };
+
 
 /**
  * The side panel that runs a Strategy again: a fresh Workflow that begins at its first iteration and plans
@@ -61,7 +61,7 @@ export function RunStrategyView({ onReveal, onOpenMonitor }: RunStrategyViewProp
     clearRun();
   };
   const submit = () => {
-    if (strategyId !== null) void runStrategy(strategyId, { machineId: DEFAULT_MACHINE, resources: RESOURCES });
+    if (strategyId !== null) void runStrategy(strategyId, { machineId: DEFAULT_MACHINE, resources: DEFAULT_RESOURCES });
   };
 
   if (options.length === 0) {
@@ -103,7 +103,7 @@ export function RunStrategyView({ onReveal, onOpenMonitor }: RunStrategyViewProp
           {buttonLabel}
         </ActionButton>
       }
-      footnote={`Each run gets ${RESOURCES.maxConcurrentJobs} Job at a time and a $${RESOURCES.budgetLimit} monthly budget.`}
+      footnote={`Each run gets ${DEFAULT_RESOURCES.maxConcurrentJobs} Job at a time and a $${DEFAULT_RESOURCES.budgetLimit} monthly budget.`}
     >
       <FieldFrame label="Strategy" htmlFor="workhub-strategy" aside={`${options.length} in all`}>
         <StrategyOptionList label="Strategy" options={options} value={strategyId} onChange={pickStrategy} />

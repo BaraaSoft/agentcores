@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowUpRight, Clock3, Gauge, Laptop, Pause, Play, Wallet, X } from 'lucide-react';
 import type { WorkflowState } from '../../../api/types/workflow-state';
 import { glassSurface } from '../../../theme/glass-surface';
-import { StatusBadge } from '../../monitoring-components/status-badge/status-badge';
+import { StatusBadge } from '../../status-badge/status-badge';
 import { InlineNotice } from '../inline-notice/inline-notice';
 import { PillButton } from '../pill-button/pill-button';
 

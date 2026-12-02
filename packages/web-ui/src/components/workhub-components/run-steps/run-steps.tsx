@@ -1,13 +1,13 @@
 import { useTheme } from '@emotion/react';
 import styled from '@emotion/styled';
 import { motion } from 'framer-motion';
-import type { LaunchPanelStep } from '../../strategy-components/launch-panel/launch-panel';
-import { LaunchStepRow } from '../../strategy-components/launch-panel/launch-step-row';
+import type { LaunchStep } from '../../types/launch-step';
+import { LaunchStepRow } from '../../launch-step-row/launch-step-row';
 
 /** The steps of a fresh run of a Strategy, with how far it is. */
 export interface RunStepsProps {
   readonly label: string;
-  readonly steps: readonly LaunchPanelStep[];
+  readonly steps: readonly LaunchStep[];
   /** From 0 to 1. */
   readonly progress: number;
 }

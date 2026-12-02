@@ -1,7 +1,7 @@
 import { Target } from 'lucide-react';
 import type { WorkflowProgress } from '../../../api/types/workflow-progress';
 import type { StatStripProps } from '../../../components/monitoring-components/stat-strip/stat-strip';
-import { workTypeLine } from './work-type-line';
+import { workTypeLine } from '../../util/work-type-line';
 
 const MAX_SCORE = 10;
 

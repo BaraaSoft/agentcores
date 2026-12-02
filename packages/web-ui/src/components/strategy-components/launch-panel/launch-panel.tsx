@@ -3,23 +3,14 @@ import styled from '@emotion/styled';
 import { motion } from 'framer-motion';
 import type { ReactNode } from 'react';
 import { glassSurface } from '../../../theme/glass-surface';
-import { LaunchStepRow } from './launch-step-row';
-import type { LaunchStepStatus } from './launch-step-status';
-
-/** One step shown in the panel. */
-export interface LaunchPanelStep {
-  readonly id: string;
-  readonly label: string;
-  readonly detail: string;
-  readonly status: LaunchStepStatus;
-  readonly error: string | null;
-}
+import { LaunchStepRow } from '../../launch-step-row/launch-step-row';
+import type { LaunchStep } from '../../types/launch-step';
 
 /** The side panel of the form: a summary of what will launch, the launch steps with their progress, and the actions. */
 export interface LaunchPanelProps {
   readonly title: string;
   readonly summary: readonly { readonly label: string; readonly value: string }[];
-  readonly steps: readonly LaunchPanelStep[];
+  readonly steps: readonly LaunchStep[];
   /** How far the launch is, from 0 to 1. */
   readonly progress: number;
   readonly actions: ReactNode;

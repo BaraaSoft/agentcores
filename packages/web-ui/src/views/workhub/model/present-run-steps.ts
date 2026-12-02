@@ -1,12 +1,12 @@
 import type { StrategyWorkType } from '../../../api/types/strategy-work-type';
-import type { LaunchPanelStep } from '../../../components/strategy-components/launch-panel/launch-panel';
+import type { LaunchStep } from '../../../components/types/launch-step';
 import type { LaunchStepState } from '../../../state/types/launch-step-state';
 import { RUN_STEP_IDS, type RunStepId } from '../../../state/types/run-step-id';
 import type { StrategyRun } from '../../../state/types/strategy-run';
 
 /** The run steps as the panel shows them, and how far the run is. */
 export interface RunPresentation {
-  readonly steps: LaunchPanelStep[];
+  readonly steps: LaunchStep[];
   /** From 0 to 1. A running step counts as half done. */
   readonly progress: number;
   readonly isInProgress: boolean;

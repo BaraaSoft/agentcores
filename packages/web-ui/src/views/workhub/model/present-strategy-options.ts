@@ -1,7 +1,7 @@
 import type { Strategy } from '../../../api/types/strategy';
 import type { WorkflowSummary } from '../../../api/types/workflow-summary';
 import type { StrategyOption } from '../../../components/workhub-components/strategy-option-list/strategy-option-list';
-import { workTypeLine } from '../../monitor/model/work-type-line';
+import { workTypeLine } from '../../util/work-type-line';
 
 function usageLine(runs: readonly WorkflowSummary[]): string {
   if (runs.length === 0) return 'No run yet';

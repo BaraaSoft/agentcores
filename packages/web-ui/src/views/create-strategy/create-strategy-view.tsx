@@ -19,7 +19,7 @@ import { ROUTE_PATHS } from '../../routes/route-paths';
 import { useMonitorStore } from '../../state/monitor-store';
 import { useStrategyLaunchStore } from '../../state/strategy-launch-store';
 import { useWorkHubStore } from '../../state/workhub-store';
-import { workflowToPause } from '../workhub/model/workflow-to-pause';
+import { workflowToPause } from '../util/workflow-to-pause';
 import { launchProgress, presentLaunchSteps } from './model/present-launch-steps';
 import { DRAFT_LIMITS, EMPTY_STRATEGY_DRAFT, type StrategyDraft } from './model/strategy-draft';
 import { toLaunchInput } from './model/to-launch-input';

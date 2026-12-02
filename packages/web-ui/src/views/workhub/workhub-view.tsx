@@ -17,10 +17,10 @@ import { WorkflowCard } from '../../components/workhub-components/workflow-card/
 import { ROUTE_PATHS } from '../../routes/route-paths';
 import { useMonitorStore } from '../../state/monitor-store';
 import { useWorkHubStore } from '../../state/workhub-store';
-import { DEFAULT_MACHINE } from '../create-strategy/model/strategy-draft';
+import { DEFAULT_MACHINE } from '../util/run-defaults';
 import { presentWorkflowCards } from './model/present-workflow-cards';
 import { filterWorkflowCards, type WorkflowFilter } from './model/workflow-filter';
-import { workflowToPause } from './model/workflow-to-pause';
+import { workflowToPause } from '../util/workflow-to-pause';
 import { RunStrategyView } from './run-strategy-view';
 
 /** How often the time lines on the cards move on. */

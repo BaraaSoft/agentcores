@@ -1,7 +1,7 @@
 import { Target } from 'lucide-react';
 import type { WorkflowProgress } from '../../../api/types/workflow-progress';
 import type { NodePresentation } from './node-presentation';
-import { workTypeLine } from './work-type-line';
+import { workTypeLine } from '../../util/work-type-line';
 
 const STATES = {
   running: { tone: 'live', badge: 'Running' },

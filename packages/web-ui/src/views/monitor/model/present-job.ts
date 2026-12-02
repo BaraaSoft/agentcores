@@ -1,7 +1,7 @@
 import { Briefcase } from 'lucide-react';
 import { jobScreenshotUrl } from '../../../api/jobs-api';
 import type { JobProgress } from '../../../api/types/job-progress';
-import type { StatusTone } from '../../../components/monitoring-components/types/status-tone';
+import type { StatusTone } from '../../../components/types/status-tone';
 import type { NodePresentation } from './node-presentation';
 
 const FINISHED_TASKS = new Set(['complete', 'failed', 'cancelled']);

@@ -1,8 +1,8 @@
 import type { Strategy } from '../../../api/types/strategy';
 import type { WorkflowSummary } from '../../../api/types/workflow-summary';
 import type { WorkflowCardData } from '../../../components/workhub-components/workflow-card/workflow-card';
-import { workTypeLine } from '../../monitor/model/work-type-line';
-import { durationLabel } from './duration-label';
+import { workTypeLine } from '../../util/work-type-line';
+import { durationLabel } from '../../util/duration-label';
 
 /** A Workflow saved within this long of its creation has never been started. */
 const NEVER_STARTED_MS = 1_000;

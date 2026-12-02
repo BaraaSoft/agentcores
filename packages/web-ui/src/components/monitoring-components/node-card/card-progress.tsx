@@ -1,8 +1,8 @@
 import { useTheme } from '@emotion/react';
 import styled from '@emotion/styled';
 import { motion } from 'framer-motion';
-import type { StatusTone } from '../types/status-tone';
-import { tonePalette } from '../types/tone-palette';
+import type { StatusTone } from '../../types/status-tone';
+import { tonePalette } from '../../types/tone-palette';
 
 /** How much of a card's work is finished. */
 export interface CardProgressProps {

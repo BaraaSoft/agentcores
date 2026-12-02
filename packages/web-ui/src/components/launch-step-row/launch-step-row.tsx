@@ -1,7 +1,7 @@
 import { useTheme } from '@emotion/react';
 import styled from '@emotion/styled';
 import { AnimatePresence, motion } from 'framer-motion';
-import type { LaunchStepStatus } from './launch-step-status';
+import type { LaunchStepStatus } from '../types/launch-step-status';
 import { StepIndicator } from './step-indicator';
 
 /** One step of the launch: its marker, its name, a line about it, and the reason when it failed. */

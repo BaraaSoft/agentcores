@@ -1,4 +1,4 @@
-import type { StatusTone } from '../../../components/monitoring-components/types/status-tone';
+import type { StatusTone } from '../../../components/types/status-tone';
 import type { NodePresentation } from './node-presentation';
 
 /** The whole board, ready to draw: every lane, card, and edge at its position, and the stage size. */

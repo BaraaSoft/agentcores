@@ -1,7 +1,7 @@
 import { useTheme } from '@emotion/react';
 import { motion, useReducedMotion } from 'framer-motion';
-import type { StatusTone } from '../types/status-tone';
-import { tonePalette } from '../types/tone-palette';
+import type { StatusTone } from '../../types/status-tone';
+import { tonePalette } from '../../types/tone-palette';
 
 /** One connection on the board, as an SVG path. A `live` edge shows its flow moving. */
 export interface FlowEdgeProps {
