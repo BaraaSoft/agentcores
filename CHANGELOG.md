@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.8](https://github.com/BaraaSoft/agentcores/compare/v0.1.7...v0.1.8) (2026-12-02)
+
+
+### Bug fixes
+
+* enhance NudgeSteering with coordinate rounding and improved signature handling ([3f45d05](https://github.com/BaraaSoft/agentcores/commit/3f45d05c6228ad2290948a0141a0b443deaeacef))
+
+
+### Performance
+
+* add LocalFiles API for image preview and file manager reveal ([2d8cde0](https://github.com/BaraaSoft/agentcores/commit/2d8cde053504d3b5fc2739da22b1e1e3ba359662))
+* enhance StatStrip components for responsive design and improved metrics display ([7eec333](https://github.com/BaraaSoft/agentcores/commit/7eec3336279e1bf4d8497fa64f047053edcb001f))
+* implement PauseWatcher for improved task execution control ([2bf0c76](https://github.com/BaraaSoft/agentcores/commit/2bf0c76d86c6ba84302d94860b435227bda5aaef))
+
 ## [0.1.7](https://github.com/BaraaSoft/agentcores/compare/v0.1.6...v0.1.7) (2026-11-30)
 
 
