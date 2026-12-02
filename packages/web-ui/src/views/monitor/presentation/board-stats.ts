@@ -23,20 +23,29 @@ export function boardStats(progress: WorkflowProgress): StatStripProps {
     metrics: [
       {
         label: 'Units of work',
+        shortLabel: 'Units',
         value: `${units.length}`,
         ...(limit === null ? {} : { total: `${limit}` }),
         visual: { kind: 'steps', done: finishedUnits, total: unitsTotal, currentLive },
       },
       {
         label: 'Jobs running',
+        shortLabel: 'Jobs',
         value: `${runningJobs}`,
         total: `${jobs.length}`,
         ...(runningJobs > 0 ? { tone: 'live' as const } : {}),
         visual: { kind: 'pulse', active: runningJobs > 0 },
       },
-      { label: 'Tasks done', value: `${doneTasks}`, total: `${tasks.length}`, visual: { kind: 'ring', ratio: tasks.length === 0 ? 0 : doneTasks / tasks.length } },
+      {
+        label: 'Tasks done',
+        shortLabel: 'Tasks',
+        value: `${doneTasks}`,
+        total: `${tasks.length}`,
+        visual: { kind: 'ring', ratio: tasks.length === 0 ? 0 : doneTasks / tasks.length },
+      },
       {
         label: 'Best score',
+        shortLabel: 'Score',
         value: best === null ? '—' : `${best}`,
         ...(best === null ? {} : { tone: 'scored' as const }),
         visual: { kind: 'meter', value: best, max: MAX_SCORE },

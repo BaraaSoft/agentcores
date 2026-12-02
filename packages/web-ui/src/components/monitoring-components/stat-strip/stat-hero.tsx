@@ -1,5 +1,6 @@
 import styled from '@emotion/styled';
 import type { LucideIcon } from 'lucide-react';
+import { STAT_STRIP_DENSE_AT } from './stat-strip-density';
 
 /** The lead block of the strip: what the agent works on, and how. */
 export interface StatHeroProps {
@@ -15,6 +16,12 @@ const Hero = styled.div`
   gap: ${({ theme }) => theme.space(3.5)};
   min-width: 0;
   padding: 0 ${({ theme }) => theme.space(5)};
+
+  @container stat-strip (max-width: ${STAT_STRIP_DENSE_AT}) {
+    gap: ${({ theme }) => theme.space(3)};
+    padding: ${({ theme }) => `${theme.space(4)} ${theme.space(5)} ${theme.space(3.5)}`};
+    border-bottom: 1px solid ${({ theme }) => theme.glass.edge};
+  }
 `;
 
 const Tile = styled.span`
@@ -33,6 +40,11 @@ const Tile = styled.span`
     0 8px 20px -8px rgba(0, 0, 0, 0.8);
   backdrop-filter: blur(12px) saturate(160%);
   color: ${({ theme }) => theme.color.text};
+
+  @container stat-strip (max-width: ${STAT_STRIP_DENSE_AT}) {
+    width: 34px;
+    height: 34px;
+  }
 `;
 
 const Text = styled.div`
@@ -58,6 +70,10 @@ const Title = styled.span`
   letter-spacing: -0.015em;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  @container stat-strip (max-width: ${STAT_STRIP_DENSE_AT}) {
+    font-size: ${({ theme }) => theme.font.size.base};
+  }
 `;
 
 const Meta = styled.span`
