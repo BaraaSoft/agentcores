@@ -1,5 +1,7 @@
+import type { Theme } from '@emotion/react';
 import styled from '@emotion/styled';
 import {
+  ArrowUpRight,
   Box,
   File,
   FileArchive,
@@ -20,7 +22,7 @@ import {
 import type { InspectorLocation as Location, InspectorMediaKind } from '../types/inspector-location';
 import { InspectorImage } from './inspector-image';
 
-/** The Where block of the inspector, plus the callback that reveals a local file. */
+/** The Where card of the inspector, plus the callback that shows a local path in the file manager. */
 export interface InspectorLocationProps {
   readonly location: Location;
   readonly onReveal: (path: string) => void;
@@ -43,162 +45,157 @@ const MEDIA_ICONS: Record<InspectorMediaKind, LucideIcon> = {
   file: File,
 };
 
-const MEDIA_LABELS: Record<InspectorMediaKind, string> = {
-  folder: 'Folder',
-  image: 'Image',
-  pdf: 'PDF',
-  spreadsheet: 'Spreadsheet',
-  document: 'Document',
-  text: 'Text file',
-  cad: 'CAD design',
-  design: 'Design file',
-  video: 'Video',
-  audio: 'Audio',
-  archive: 'Archive',
-  web: 'Web page',
-  place: 'Place',
-  file: 'File',
-};
-
-const Stack = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.space(3)};
+const Card = styled.div`
+  overflow: hidden;
+  border: 1px solid ${({ theme }) => theme.glass.edge};
+  border-radius: ${({ theme }) => theme.radius.lg};
+  background: ${({ theme }) => theme.color.hover};
 `;
 
-const Row = styled.div`
+/** The preview sits flush inside the card, so its own frame gives way to the card's. */
+const PreviewSlot = styled.div`
+  border-bottom: 1px solid ${({ theme }) => theme.glass.edge};
+  & > button {
+    border: 0;
+    border-radius: 0;
+  }
+`;
+
+/** The clickable footer. It is a button for a file and an anchor for a URL, so both get the same shape. */
+const rowStyles = (theme: Theme): string => `
   display: flex;
-  align-items: flex-start;
-  gap: ${({ theme }) => theme.space(2.5)};
+  align-items: center;
+  gap: 10px;
+  width: 100%;
   min-width: 0;
+  padding: 9px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  &:hover,
+  &:focus-visible {
+    background: ${theme.color.selected};
+  }
+  &:hover [data-open-hint],
+  &:focus-visible [data-open-hint] {
+    color: ${theme.color.accentText};
+  }
+`;
+
+const RowButton = styled.button`
+  ${({ theme }) => rowStyles(theme)};
+  font: inherit;
+  cursor: pointer;
+  &:disabled {
+    cursor: default;
+    background: transparent;
+  }
+`;
+
+const RowLink = styled.a`
+  ${({ theme }) => rowStyles(theme)};
 `;
 
 const IconTile = styled.span`
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  margin-top: 1px;
+  width: 30px;
+  height: 30px;
   border: 1px solid ${({ theme }) => theme.glass.edge};
   border-radius: ${({ theme }) => theme.radius.md};
-  background: ${({ theme }) => theme.color.hover};
+  background: ${({ theme }) => theme.color.surfaceRaised};
   color: ${({ theme }) => theme.color.textMuted};
 `;
 
-const PathColumn = styled.div`
+const Lines = styled.span`
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-width: 0;
+  gap: 1px;
   flex: 1;
+  min-width: 0;
 `;
 
-const MediaLabel = styled.span`
+const Name = styled.span`
+  overflow: hidden;
+  color: ${({ theme }) => theme.color.text};
+  font-size: ${({ theme }) => theme.font.size.sm};
+  font-weight: ${({ theme }) => theme.font.weight.medium};
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
+const Parent = styled.span`
+  overflow: hidden;
   color: ${({ theme }) => theme.color.textFaint};
-  font-family: ${({ theme }) => theme.font.mono};
-  font-size: 10px;
-  font-weight: ${({ theme }) => theme.font.weight.semibold};
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 11px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 `;
 
-const PathButton = styled.button`
-  display: inline-flex;
-  align-items: flex-start;
-  gap: 6px;
-  max-width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: ${({ theme }) => theme.color.accentText};
-  font: inherit;
-  font-size: ${({ theme }) => theme.font.size.sm};
-  line-height: 1.45;
-  text-align: left;
-  cursor: pointer;
-  &:hover {
-    text-decoration: underline;
-  }
-  &:disabled {
-    color: ${({ theme }) => theme.color.text};
-    cursor: default;
-    text-decoration: none;
-  }
-`;
-
-const PathLink = styled.a`
-  display: inline-flex;
-  align-items: flex-start;
-  gap: 6px;
-  max-width: 100%;
-  color: ${({ theme }) => theme.color.accentText};
-  font-size: ${({ theme }) => theme.font.size.sm};
-  line-height: 1.45;
-  text-decoration: none;
-  overflow-wrap: anywhere;
-  &:hover {
-    text-decoration: underline;
-  }
-`;
-
-const PathText = styled.span`
-  overflow-wrap: anywhere;
-`;
-
-const OpenHint = styled.span`
+const Tag = styled.span`
   flex-shrink: 0;
-  margin-top: 2px;
+  padding: 2px 5px;
+  border-radius: ${({ theme }) => theme.radius.sm};
+  background: ${({ theme }) => theme.color.selected};
+  color: ${({ theme }) => theme.color.textMuted};
+  font-family: ${({ theme }) => theme.font.mono};
+  font-size: 9px;
+  font-weight: ${({ theme }) => theme.font.weight.semibold};
+  letter-spacing: 0.08em;
+`;
+
+const Action = styled.span`
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
   color: ${({ theme }) => theme.color.textFaint};
+  transition: color 0.14s ease;
 `;
 
 /**
- * The Where section: a media icon, a clickable path (opens the web page or reveals the file), and a fitted
- * image preview when the path is a local image.
+ * The Where section as one media card: an image preview on top when the file is an image, and a row with
+ * the media icon, the name, the folder that holds it, its type tag, and the control that opens it.
  */
 export function InspectorLocation({ location, onReveal }: InspectorLocationProps) {
   const Icon = MEDIA_ICONS[location.media];
-  const pathControl =
-    location.href !== undefined ? (
-      <PathLink href={location.href} target="_blank" rel="noreferrer" title="Open in the browser">
-        <PathText>{location.path}</PathText>
-        <OpenHint aria-hidden>
-          <Globe size={12} />
-        </OpenHint>
-      </PathLink>
-    ) : (
-      <PathButton
-        type="button"
-        disabled={!location.canReveal}
-        title={location.canReveal ? (location.media === 'folder' ? 'Open in the file manager' : 'Reveal in the file manager') : undefined}
-        onClick={() => onReveal(location.path)}
-      >
-        <PathText>{location.path}</PathText>
-        {location.canReveal && (
-          <OpenHint aria-hidden>
-            <FolderOpen size={12} />
-          </OpenHint>
-        )}
-      </PathButton>
-    );
-  return (
-    <Stack>
-      <Row>
-        <IconTile aria-hidden>
-          <Icon size={14} strokeWidth={2} />
-        </IconTile>
-        <PathColumn>
-          <MediaLabel>{MEDIA_LABELS[location.media]}</MediaLabel>
-          {pathControl}
-        </PathColumn>
-      </Row>
-      {location.previewSrc !== undefined && (
-        <InspectorImage
-          src={location.previewSrc}
-          alt={`Preview of ${location.path}`}
-          frame={(image) => image}
-        />
+  const body = (
+    <>
+      <IconTile aria-hidden>
+        <Icon size={15} strokeWidth={2} />
+      </IconTile>
+      <Lines>
+        <Name>{location.name}</Name>
+        {location.parent !== undefined && <Parent>{location.parent}</Parent>}
+      </Lines>
+      {location.tag !== '' && <Tag>{location.tag}</Tag>}
+      {(location.href !== undefined || location.canReveal) && (
+        <Action data-open-hint aria-hidden>
+          {location.href === undefined ? <FolderOpen size={14} /> : <ArrowUpRight size={14} />}
+        </Action>
       )}
-    </Stack>
+    </>
+  );
+  return (
+    <Card>
+      {location.previewSrc !== undefined && (
+        <InspectorImage src={location.previewSrc} alt={`Preview of ${location.name}`} frame={(image) => <PreviewSlot>{image}</PreviewSlot>} />
+      )}
+      {location.href === undefined ? (
+        <RowButton type="button" disabled={!location.canReveal} title={location.path} onClick={() => onReveal(location.path)}>
+          {body}
+        </RowButton>
+      ) : (
+        <RowLink href={location.href} target="_blank" rel="noreferrer" title={location.path}>
+          {body}
+        </RowLink>
+      )}
+    </Card>
   );
 }
